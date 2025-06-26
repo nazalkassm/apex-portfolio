@@ -12,6 +12,12 @@ const required = [
   'SUPABASE_SERVICE_KEY'
 ];
 
+// Optional but recommended for production
+const optional = [
+  'LANGFUSE_PUBLIC_KEY',
+  'LANGFUSE_SECRET_KEY'
+];
+
 function validateEnv() {
   const missing = required.filter(key => !process.env[key]);
   
@@ -25,6 +31,13 @@ function validateEnv() {
   if (process.env.OPENROUTER_API_KEY && !process.env.OPENROUTER_API_KEY.startsWith('sk-')) {
     console.error('❌ Invalid OPENROUTER_API_KEY format');
     process.exit(1);
+  }
+  
+  // Check optional variables
+  const missingOptional = optional.filter(key => !process.env[key]);
+  if (missingOptional.length > 0 && process.env.NODE_ENV === 'production') {
+    console.warn('⚠️  Missing optional environment variables:');
+    missingOptional.forEach(key => console.warn(`   - ${key}`));
   }
   
   console.log('✅ All environment variables validated');
