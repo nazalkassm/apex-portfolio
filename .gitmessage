@@ -1,0 +1,10 @@
+# <type>(<scope>): <subject>
+#
+# <body>
+#
+# <footer>
+#
+# Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
+# Example: feat(auth): add OAuth2 integration
+#
+# The subject should complete: "If applied, this commit will..."
