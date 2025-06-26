@@ -1,78 +1,93 @@
-# Apex Portfolio
+# Apex Portfolio Monorepo
 
-A modern portfolio website showcasing projects and skills.
+A modern monorepo setup using pnpm workspaces, TypeScript, and Next.js.
 
-## Bootstrapping
+## Structure
 
-This repository includes automation scripts for setting up GitHub environments. These scripts are useful for:
-- Creating new environments (staging, production)
-- Setting up forks with proper configuration
-- Ensuring consistent repository settings across environments
+```
+.
+├── apps/
+│   └── web/          # Next.js application
+├── packages/
+│   ├── ui/           # Shared React components
+│   ├── config/       # Shared configuration (ESLint, TypeScript)
+│   └── schemas/      # Shared data schemas (Zod)
+└── pnpm-workspace.yaml
+```
 
-### Available Scripts
+## Getting Started
 
-1. **`scripts/setup-github-repo.sh`** - Main repository setup
-   ```bash
-   ./scripts/setup-github-repo.sh [org_name] [repo_name]
-   ```
-   - Creates private repository
-   - Configures branch protection on `main`
-   - Sets up repository settings and labels
-   - Initializes with README and .gitignore
+### Prerequisites
 
-2. **`scripts/setup-github-advanced.sh`** - Advanced configuration
-   ```bash
-   ./scripts/setup-github-advanced.sh [org_name] [repo_name]
-   ```
-   - Configures teams (for organizations)
-   - Creates PR and issue templates
-   - Sets up CODEOWNERS file
-   - Adds CI/CD workflows
+- Node.js 18+
+- pnpm 8+
 
-3. **`scripts/github-utils.sh`** - Interactive management utilities
-   ```bash
-   ./scripts/github-utils.sh
-   ```
-   - Manage collaborators
-   - Create releases and branches
-   - Configure webhooks
-   - Backup repository
-
-### Quick Start
-
-To bootstrap a new environment:
+### Installation
 
 ```bash
-# Clone this repository
-git clone https://github.com/nazalkassm/apex-portfolio.git
-cd apex-portfolio
-
-# Run setup scripts
-./scripts/setup-github-repo.sh myorg myrepo
-./scripts/setup-github-advanced.sh myorg myrepo
+pnpm install
 ```
 
-## Project Structure
+### Development
 
+```bash
+# Run all apps in development mode
+pnpm dev
+
+# Run specific workspace
+pnpm --filter @apex-portfolio/web dev
+
+# Build all packages
+pnpm build
+
+# Run linting
+pnpm lint
+
+# Type checking
+pnpm type-check
 ```
-apex-portfolio/
-├── README.md
-├── .gitignore
-├── scripts/
-│   ├── setup-github-repo.sh
-│   ├── setup-github-advanced.sh
-│   └── github-utils.sh
-└── ...
+
+### Adding Dependencies
+
+```bash
+# Add to root
+pnpm add -D <package>
+
+# Add to specific workspace
+pnpm --filter @apex-portfolio/web add <package>
+
+# Add workspace dependency
+pnpm --filter @apex-portfolio/web add @apex-portfolio/ui@workspace:*
 ```
 
-## Development
+## Workspaces
 
-[Add development instructions here]
+### Apps
 
-## Contributing
+- **web**: Next.js application with App Router and Tailwind CSS
 
-Please read our contributing guidelines before submitting pull requests.
+### Packages
 
-## License
+- **ui**: Shared React component library
+- **config**: Shared ESLint and TypeScript configurations
+- **schemas**: Shared Zod schemas for data validation
 
-[Add license information here]
+## Scripts
+
+- `dev`: Run all apps in development mode
+- `build`: Build all packages
+- `lint`: Run ESLint across all packages
+- `type-check`: Run TypeScript type checking
+- `clean`: Clean all build artifacts and node_modules
+- `test`: Run tests (when configured)
+- `format`: Format code with Prettier
+
+## Technologies
+
+- **pnpm**: Fast, disk space efficient package manager
+- **TypeScript**: Type safety across the monorepo
+- **Turbo**: High-performance build system
+- **Next.js**: React framework for the web app
+- **Tailwind CSS**: Utility-first CSS framework
+- **Zod**: TypeScript-first schema validation
+- **ESLint & Prettier**: Code quality and formatting
