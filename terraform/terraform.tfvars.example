@@ -1,0 +1,22 @@
+# Copy this file to terraform.tfvars and fill in the values
+
+# To get encrypted values for GitHub Actions secrets:
+# 1. Get the repository's public key:
+#    gh api /repos/nazalkassm/apex-portfolio/actions/secrets/public-key
+# 
+# 2. Use the public key to encrypt your secrets:
+#    You can use a tool like https://github.com/jefflinse/gh-secrets
+#    Or use the GitHub API directly
+
+vercel_token_encrypted = "your-encrypted-vercel-token"
+
+openrouter_api_key_encrypted = "your-encrypted-openrouter-api-key"
+
+supabase_service_key_encrypted = "your-encrypted-supabase-service-key"
+
+supabase_url = "https://your-project.supabase.co"
+
+# Optional: Override default S3 backend configuration
+# terraform_state_bucket = "my-terraform-state-bucket"
+# terraform_state_region = "us-west-2"
+# terraform_state_dynamodb_table = "my-terraform-lock-table"

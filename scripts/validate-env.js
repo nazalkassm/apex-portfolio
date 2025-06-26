@@ -1,3 +1,12 @@
+// Load .env.local if it exists
+const fs = require('fs');
+const path = require('path');
+
+const envPath = path.join(process.cwd(), '.env.local');
+if (fs.existsSync(envPath)) {
+  require('dotenv').config({ path: envPath });
+}
+
 const required = [
   'OPENROUTER_API_KEY',
   'SUPABASE_SERVICE_KEY'

@@ -43,3 +43,11 @@ coverage
 *.tsbuildinfo
 .vercel
 .changeset
+
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/*.tfvars
+terraform/public-key.json
+.env*.local
