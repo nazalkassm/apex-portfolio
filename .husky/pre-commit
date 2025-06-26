@@ -1,0 +1,14 @@
+#!/bin/sh
+
+# Check for secrets in staged files
+if git diff --cached --name-only | xargs grep -E "(OPENROUTER_API_KEY|SUPABASE_SERVICE_KEY|sk-[a-zA-Z0-9]{32,}|supabase_[a-zA-Z0-9]{32,}|ey[A-Za-z0-9_-]{10,})" 2>/dev/null; then
+  echo "❌ Potential secrets detected in commit!"
+  echo "Please remove sensitive data before committing."
+  echo ""
+  echo "If this is a false positive, you can bypass with:"
+  echo "  git commit --no-verify"
+  exit 1
+fi
+
+# Run linting on staged files
+pnpm lint-staged

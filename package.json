@@ -6,12 +6,15 @@
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
+    "prebuild": "node scripts/validate-env.js",
     "lint": "turbo lint",
     "type-check": "turbo type-check",
     "clean": "turbo clean && rm -rf node_modules",
     "test": "turbo test",
     "format": "prettier --write \"**/*.{js,jsx,ts,tsx,json,css,md}\"",
-    "prepare": "husky"
+    "prepare": "husky",
+    "env:pull": "vercel env pull .env.local",
+    "env:validate": "VALIDATE_ENV=true node scripts/validate-env.js"
   },
   "devDependencies": {
     "@changesets/cli": "^2.27.1",
@@ -19,6 +22,7 @@
     "@commitlint/config-conventional": "^19.8.1",
     "eslint": "^8.57.0",
     "husky": "^9.1.7",
+    "lint-staged": "^16.1.2",
     "prettier": "^3.2.5",
     "turbo": "^1.13.3",
     "typescript": "^5.4.5"
@@ -27,5 +31,9 @@
     "node": ">=18.0.0",
     "pnpm": ">=8.0.0"
   },
-  "packageManager": "pnpm@8.15.6"
+  "packageManager": "pnpm@8.15.6",
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx}": ["eslint --fix", "prettier --write"],
+    "*.{json,css,md,yml,yaml}": ["prettier --write"]
+  }
 }
