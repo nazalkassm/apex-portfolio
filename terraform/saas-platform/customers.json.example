@@ -1,0 +1,15 @@
+[
+  {
+    "id": "cust_001",
+    "username": "johndoe",
+    "name": "John Doe",
+    "email": "john@example.com",
+    "custom_domain": "johndoe.com"
+  },
+  {
+    "id": "cust_002",
+    "username": "janesmith",
+    "name": "Jane Smith",
+    "email": "jane@example.com"
+  }
+]
