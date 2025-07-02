@@ -1,0 +1,341 @@
+diff --git a/.env.example b/.env.example
+index 1234567..abcdefg 100644
+--- a/.env.example
++++ b/.env.example
+@@ -2,6 +2,17 @@
+ # Get yours at: https://openrouter.ai/keys
+ OPENROUTER_API_KEY=
+ 
++# OpenRouter Mode
++# Options: auto (default), manual
++# auto: Let OpenRouter automatically route to the best model
++# manual: Use explicit model selection
++OPENROUTER_MODE=auto
++
++# OpenRouter Settings
++# Base URL for OpenRouter API
++OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
++# Request timeout in milliseconds
++OPENROUTER_TIMEOUT=30000
++
+ # Supabase Service Key
+ # Get from your Supabase project settings
+ SUPABASE_SERVICE_KEY=
+diff --git a/packages/shared/package.json b/packages/shared/package.json
+new file mode 100644
+index 0000000..1234567
+--- /dev/null
++++ b/packages/shared/package.json
+@@ -0,0 +1,33 @@
++{
++  "name": "@apex-portfolio/shared",
++  "version": "0.1.0",
++  "private": true,
++  "main": "./src/index.ts",
++  "types": "./src/index.ts",
++  "exports": {
++    ".": "./src/index.ts",
++    "./router": "./src/router.ts"
++  },
++  "scripts": {
++    "test": "vitest",
++    "test:run": "vitest run",
++    "type-check": "tsc --noEmit",
++    "lint": "eslint .",
++    "clean": "rm -rf node_modules .turbo"
++  },
++  "dependencies": {
++    "axios": "^1.6.0"
++  },
++  "devDependencies": {
++    "@apex-portfolio/config": "workspace:*",
++    "@langchain/core": "^0.3.61",
++    "@langchain/langgraph": "^0.3.5",
++    "@langchain/openai": "^0.0.34",
++    "@types/node": "^20.12.12",
++    "eslint": "^8.57.0",
++    "typescript": "^5.4.5",
++    "vitest": "^3.2.4"
++  },
++  "peerDependencies": {
++    "@langchain/core": "^0.3.61",
++    "@langchain/langgraph": "^0.3.5"
++  }
++}
+diff --git a/packages/shared/src/index.ts b/packages/shared/src/index.ts
+new file mode 100644
+index 0000000..1234567
+--- /dev/null
++++ b/packages/shared/src/index.ts
+@@ -0,0 +1,4 @@
++// Main exports from shared package
++export * from './router';
++
++// Re-export convenience function
++export { route, openRouter } from './router';
+diff --git a/packages/shared/src/router.ts b/packages/shared/src/router.ts
+new file mode 100644
+index 0000000..1234567
+--- /dev/null
++++ b/packages/shared/src/router.ts
+@@ -0,0 +1,270 @@
++import axios, { AxiosRequestConfig, AxiosResponse } from 'axios';
++
++export interface RouteOptions {
++  modelHint?: string;
++  role?: string;
++  agentOverride?: string;
++  timeout?: number;
++  maxRetries?: number;
++}
++
++export interface OpenRouterPayload {
++  model?: string;
++  messages?: Array<{
++    role: string;
++    content: string;
++  }>;
++  temperature?: number;
++  max_tokens?: number;
++  stream?: boolean;
++  [key: string]: any;
++}
++
++export interface OpenRouterResponse {
++  id: string;
++  model: string;
++  choices: Array<{
++    message?: {
++      role: string;
++      content: string;
++    };
++    delta?: {
++      role?: string;
++      content?: string;
++    };
++    finish_reason?: string;
++  }>;
++  usage?: {
++    prompt_tokens: number;
++    completion_tokens: number;
++    total_tokens: number;
++  };
++}
++
++export class OpenRouterClient {
++  private readonly apiKey: string;
++  private readonly baseURL: string;
++  private readonly mode: string;
++  private readonly defaultTimeout: number;
++  private readonly autoFallbackModels: string[];
++
++  constructor() {
++    this.apiKey = process.env.OPENROUTER_API_KEY || '';
++    this.baseURL = process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1';
++    this.mode = process.env.OPENROUTER_MODE || 'auto';
++    this.defaultTimeout = parseInt(process.env.OPENROUTER_TIMEOUT || '30000', 10);
++    
++    // Fallback models in order of preference when auto mode detects high latency
++    this.autoFallbackModels = [
++      'anthropic/claude-3-opus',
++      'openai/gpt-4o',
++      'openai/gpt-4-turbo',
++      'anthropic/claude-3-sonnet',
++    ];
++
++    if (!this.apiKey) {
++      throw new Error('OPENROUTER_API_KEY environment variable is required');
++    }
++  }
++
++  /**
++   * Route a request to OpenRouter with auto routing or manual override
++   */
++  async route(
++    payload: OpenRouterPayload,
++    options: RouteOptions = {}
++  ): Promise<AxiosResponse<OpenRouterResponse>> {
++    const {
++      modelHint,
++      role,
++      agentOverride,
++      timeout = this.defaultTimeout,
++      maxRetries = 3,
++    } = options;
++
++    // Determine the model to use
++    let model = this.selectModel(modelHint, role, agentOverride);
++    
++    // Build the request payload
++    const requestPayload: OpenRouterPayload = {
++      ...payload,
++      model,
++    };
++
++    // If auto mode is enabled and no override, let OpenRouter handle routing
++    if (this.mode === 'auto' && !agentOverride && role !== 'strategist') {
++      // Use OpenRouter's auto-routing by not specifying a model
++      delete requestPayload.model;
++    }
++
++    // Configure axios request
++    const config: AxiosRequestConfig = {
++      method: 'POST',
++      url: `${this.baseURL}/chat/completions`,
++      headers: {
++        'Authorization': `Bearer ${this.apiKey}`,
++        'Content-Type': 'application/json',
++        'X-Title': 'Apex Portfolio',
++        'HTTP-Referer': process.env.APP_URL || 'http://localhost:3000',
++      },
++      data: requestPayload,
++      timeout,
++    };
++
++    // Implement retry logic with exponential backoff
++    let lastError: Error | null = null;
++    for (let attempt = 1; attempt <= maxRetries; attempt++) {
++      try {
++        const response = await axios(config);
++        
++        // Log successful routing for monitoring
++        if (process.env.NODE_ENV !== 'test') {
++          console.log(`[OpenRouter] Successfully routed to: ${response.data.model}`);
++        }
++        
++        return response;
++      } catch (error) {
++        lastError = error as Error;
++        
++        // Check if it's a timeout or high latency issue
++        if (axios.isAxiosError(error) && (error.code === 'ECONNABORTED' || error.response?.status === 504)) {
++          console.warn(`[OpenRouter] High latency detected for ${model}, attempt ${attempt}/${maxRetries}`);
++          
++          // If we haven't exhausted retries, try with a fallback model
++          if (attempt < maxRetries && this.mode === 'auto' && !agentOverride) {
++            model = this.getFallbackModel(model);
++            requestPayload.model = model;
++            config.data = requestPayload;
++            
++            // Exponential backoff
++            await this.delay(Math.pow(2, attempt - 1) * 1000);
++            continue;
++          }
++        }
++        
++        // For other errors, check if we should retry
++        if (axios.isAxiosError(error) && error.response?.status && error.response.status >= 500) {
++          if (attempt < maxRetries) {
++            await this.delay(Math.pow(2, attempt - 1) * 1000);
++            continue;
++          }
++        }
++        
++        // Non-retryable error or exhausted retries
++        throw error;
++      }
++    }
++    
++    throw lastError || new Error('Failed to route request after retries');
++  }
++
++  /**
++   * Select the appropriate model based on hints, role, and overrides
++   */
++  private selectModel(modelHint?: string, role?: string, agentOverride?: string): string {
++    // Priority 1: Agent override (for strategist role)
++    if (agentOverride && role === 'strategist') {
++      return agentOverride;
++    }
++
++    // Priority 2: Model hint
++    if (modelHint) {
++      return modelHint;
++    }
++
++    // Priority 3: Role-based defaults
++    if (role) {
++      switch (role) {
++        case 'strategist':
++          return 'anthropic/claude-3-opus';
++        case 'analyzer':
++          return 'openai/gpt-4o';
++        case 'summarizer':
++          return 'anthropic/claude-3-sonnet';
++        default:
++          // Let auto mode handle unknown roles
++          return '';
++      }
++    }
++
++    // Priority 4: Let OpenRouter auto-route
++    return '';
++  }
++
++  /**
++   * Get a fallback model when high latency is detected
++   */
++  private getFallbackModel(currentModel: string): string {
++    const currentIndex = this.autoFallbackModels.indexOf(currentModel);
++    
++    // If current model is not in fallback list, use the first fallback
++    if (currentIndex === -1) {
++      return this.autoFallbackModels[0];
++    }
++    
++    // If we're already at the last fallback, stick with it
++    if (currentIndex >= this.autoFallbackModels.length - 1) {
++      return currentModel;
++    }
++    
++    // Move to the next fallback model
++    return this.autoFallbackModels[currentIndex + 1];
++  }
++
++  /**
++   * Delay helper for exponential backoff
++   */
++  private delay(ms: number): Promise<void> {
++    return new Promise(resolve => setTimeout(resolve, ms));
++  }
++
++  /**
++   * Check if a model supports a specific feature
++   */
++  isFeatureSupported(model: string, feature: string): boolean {
++    const featureMap: Record<string, string[]> = {
++      'function_calling': [
++        'openai/gpt-4o',
++        'openai/gpt-4-turbo',
++        'anthropic/claude-3-opus',
++        'anthropic/claude-3-sonnet',
++      ],
++      'vision': [
++        'openai/gpt-4o',
++        'openai/gpt-4-turbo',
++        'anthropic/claude-3-opus',
++        'anthropic/claude-3-sonnet',
++      ],
++      'streaming': [
++        'openai/gpt-4o',
++        'openai/gpt-4-turbo',
++        'anthropic/claude-3-opus',
++        'anthropic/claude-3-sonnet',
++        'anthropic/claude-3-haiku',
++      ],
++    };
++
++    return featureMap[feature]?.includes(model) || false;
++  }
++}
++
++// Export singleton instance
++export const openRouter = new OpenRouterClient();
++
++// Export convenience function
++export async function route(
++  payload: OpenRouterPayload,
++  options: RouteOptions = {}
++): Promise<AxiosResponse<OpenRouterResponse>> {
++  return openRouter.route(payload, options);
++}

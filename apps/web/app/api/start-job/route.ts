@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
       // Your job processing logic here
       span.update({
         input: body,
-        metadata: { ...span.metadata, userId: body.userId },
+        metadata: { userId: body.userId },
       });
       
       // Simulate job processing
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
       await flushAsync();
       return NextResponse.json(result);
     } catch (error) {
-      span.update({ level: 'ERROR', statusMessage: error.message });
+      span.update({ statusMessage: error instanceof Error ? error.message : String(error) });
       await flushAsync();
       throw error;
     }

@@ -1,0 +1,22 @@
+# Robots.txt for Apex Portfolio
+# Allow all web crawlers
+
+User-agent: *
+Allow: /
+
+# Sitemap location
+Sitemap: https://apex-portfolio.vercel.app/sitemap.xml
+
+# Crawl-delay for politeness
+Crawl-delay: 1
+
+# Disallow admin or API routes
+Disallow: /api/
+Disallow: /admin/
+Disallow: /_next/
+Disallow: /generated/temp/
+
+# Allow search engines to index images
+User-agent: Googlebot-Image
+Allow: /images/
+Allow: /generated/images/

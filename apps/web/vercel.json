@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/warm",
+      "schedule": "*/30 * * * *"
+    },
+    {
+      "path": "/api/link-check",
+      "schedule": "0 2 * * *"
+    }
+  ]
+}

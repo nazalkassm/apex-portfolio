@@ -1,0 +1,256 @@
+openapi: 3.0.3
+info:
+  title: Apex Portfolio Wizard API
+  description: API for generating portfolio configurations using GPT-4o
+  version: 1.0.0
+servers:
+  - url: https://apex-portfolio.vercel.app
+    description: Production server
+  - url: http://localhost:3000
+    description: Development server
+paths:
+  /api/wizard:
+    post:
+      summary: Create a new portfolio wizard configuration
+      description: Generates a personalized portfolio configuration using GPT-4o based on user inputs
+      operationId: createWizard
+      tags:
+        - Wizard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - headline
+                - bio_length
+                - style_adjectives
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  description: The user's full name
+                  example: "John Doe"
+                headline:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  description: Professional headline or title
+                  example: "Full Stack Developer & Creative Problem Solver"
+                bio_length:
+                  type: string
+                  enum: [short, medium, long]
+                  description: Desired length of the generated bio
+                  example: "medium"
+                style_adjectives:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items:
+                    type: string
+                  description: Style descriptors for the portfolio
+                  example: ["modern", "professional", "creative"]
+      responses:
+        '200':
+          description: Successfully created wizard configuration
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  job_id:
+                    type: string
+                    format: uuid
+                    description: Unique identifier for this wizard job
+                    example: "550e8400-e29b-41d4-a716-446655440000"
+                  status:
+                    type: string
+                    enum: [success]
+                    example: "success"
+                  data:
+                    $ref: '#/components/schemas/WizardData'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      summary: Retrieve wizard configuration by job ID
+      description: Gets a previously created wizard configuration using its job ID
+      operationId: getWizard
+      tags:
+        - Wizard
+      parameters:
+        - name: job_id
+          in: query
+          required: true
+          description: The job ID to retrieve
+          schema:
+            type: string
+            format: uuid
+            example: "550e8400-e29b-41d4-a716-446655440000"
+      responses:
+        '200':
+          description: Successfully retrieved wizard configuration
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [success]
+                    example: "success"
+                  data:
+                    $ref: '#/components/schemas/WizardData'
+        '400':
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Wizard configuration not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    WizardData:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: Database record ID
+          example: 1
+        job_id:
+          type: string
+          format: uuid
+          description: Unique job identifier
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        name:
+          type: string
+          description: User's name
+          example: "John Doe"
+        headline:
+          type: string
+          description: Professional headline
+          example: "Full Stack Developer & Creative Problem Solver"
+        bio_length:
+          type: string
+          enum: [short, medium, long]
+          description: Requested bio length
+          example: "medium"
+        style_adjectives:
+          type: array
+          items:
+            type: string
+          description: Style descriptors
+          example: ["modern", "professional", "creative"]
+        prompt_version:
+          type: string
+          description: Version of the prompt template used
+          example: "1.0"
+        gpt_response:
+          $ref: '#/components/schemas/GPTResponse'
+        created_at:
+          type: string
+          format: date-time
+          description: Creation timestamp
+          example: "2024-01-15T10:30:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          description: Last update timestamp
+          example: "2024-01-15T10:30:00Z"
+    GPTResponse:
+      type: object
+      description: Generated portfolio configuration from GPT-4o
+      properties:
+        bio:
+          type: string
+          description: Generated biography text
+          example: "John is a passionate full-stack developer with over 5 years of experience..."
+        tagline:
+          type: string
+          description: Catchy professional tagline
+          example: "Building tomorrow's digital experiences today"
+        specialties:
+          type: array
+          items:
+            type: string
+          description: Key areas of expertise
+          example: ["React", "Node.js", "TypeScript", "Cloud Architecture"]
+        color_scheme:
+          type: object
+          properties:
+            primary:
+              type: string
+              pattern: "^#[0-9A-Fa-f]{6}$"
+              description: Primary color in hex format
+              example: "#3B82F6"
+            secondary:
+              type: string
+              pattern: "^#[0-9A-Fa-f]{6}$"
+              description: Secondary color in hex format
+              example: "#10B981"
+            accent:
+              type: string
+              pattern: "^#[0-9A-Fa-f]{6}$"
+              description: Accent color in hex format
+              example: "#F59E0B"
+        tone:
+          type: string
+          description: Overall portfolio tone
+          example: "professional"
+        keywords:
+          type: array
+          items:
+            type: string
+          description: SEO keywords for the portfolio
+          example: ["developer", "full-stack", "innovative", "problem-solver"]
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error message
+          example: "Internal server error"
+    ValidationError:
+      type: object
+      properties:
+        error:
+          type: string
+          description: General error message
+          example: "Validation error"
+        details:
+          type: array
+          description: Detailed validation errors
+          items:
+            type: object
+            properties:
+              path:
+                type: array
+                items:
+                  type: string
+                description: Field path that failed validation
+              message:
+                type: string
+                description: Validation error message

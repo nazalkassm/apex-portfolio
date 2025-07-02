@@ -1,0 +1,233 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { createClient } from '@supabase/supabase-js';
+import axios from 'axios';
+
+// Initialize Supabase client
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_KEY!
+);
+
+// Input validation schema
+const wizardInputSchema = z.object({
+  name: z.string().min(1).max(100),
+  headline: z.string().min(1).max(200),
+  bio_length: z.enum(['short', 'medium', 'long']),
+  style_adjectives: z.array(z.string()).min(1).max(10)
+});
+
+// Type for the wizard input
+type WizardInput = z.infer<typeof wizardInputSchema>;
+
+// Type for the GPT response
+interface GPTResponse {
+  bio: string;
+  tagline: string;
+  specialties: string[];
+  color_scheme: {
+    primary: string;
+    secondary: string;
+    accent: string;
+  };
+  tone: string;
+  keywords: string[];
+}
+
+// Function to call GPT-4o via OpenRouter
+async function callGPT4o(prompt: string, systemPrompt: string): Promise<GPTResponse> {
+  const openrouterApiKey = process.env.OPENROUTER_API_KEY;
+  if (!openrouterApiKey) {
+    throw new Error('OPENROUTER_API_KEY is not configured');
+  }
+
+  try {
+    const response = await axios.post(
+      'https://openrouter.ai/api/v1/chat/completions',
+      {
+        model: 'openai/gpt-4o',
+        messages: [
+          {
+            role: 'system',
+            content: systemPrompt
+          },
+          {
+            role: 'user',
+            content: prompt
+          }
+        ],
+        temperature: 0.7,
+        max_tokens: 1000,
+        response_format: { type: 'json_object' }
+      },
+      {
+        headers: {
+          'Authorization': `Bearer ${openrouterApiKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
+          'X-Title': 'Apex Portfolio Wizard'
+        },
+        timeout: 30000
+      }
+    );
+
+    const content = response.data.choices[0].message.content;
+    return JSON.parse(content) as GPTResponse;
+  } catch (error) {
+    console.error('OpenRouter API error:', error);
+    if (axios.isAxiosError(error)) {
+      throw new Error(`Failed to call GPT-4o: ${error.response?.data?.error?.message || error.message}`);
+    }
+    throw error;
+  }
+}
+
+// Function to get the active prompt from Supabase
+async function getActivePrompt(promptName: string) {
+  const { data, error } = await supabase
+    .from('prompts')
+    .select('*')
+    .eq('name', promptName)
+    .eq('is_active', true)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .single();
+
+  if (error || !data) {
+    throw new Error(`Failed to fetch prompt: ${error?.message || 'Prompt not found'}`);
+  }
+
+  return data;
+}
+
+// Function to interpolate variables in the prompt
+function interpolatePrompt(template: string, variables: Record<string, any>): string {
+  return template.replace(/{(\w+)}/g, (match, key) => {
+    if (key in variables) {
+      const value = variables[key];
+      return Array.isArray(value) ? value.join(', ') : String(value);
+    }
+    return match;
+  });
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    // Parse and validate input
+    const body = await request.json();
+    const validatedInput = wizardInputSchema.parse(body);
+
+    // Generate job ID
+    const jobId = crypto.randomUUID();
+
+    // Get the active prompt template
+    const promptData = await getActivePrompt('portfolio_wizard');
+
+    // Interpolate the prompt with user inputs
+    const interpolatedPrompt = interpolatePrompt(promptData.content, {
+      name: validatedInput.name,
+      headline: validatedInput.headline,
+      bio_length: validatedInput.bio_length,
+      style_adjectives: validatedInput.style_adjectives
+    });
+
+    // Call GPT-4o
+    const gptResponse = await callGPT4o(
+      interpolatedPrompt,
+      promptData.system_prompt || ''
+    );
+
+    // Store the results in Supabase
+    const { data: wizardData, error: insertError } = await supabase
+      .from('wizard_inputs')
+      .insert([{
+        job_id: jobId,
+        name: validatedInput.name,
+        headline: validatedInput.headline,
+        bio_length: validatedInput.bio_length,
+        style_adjectives: validatedInput.style_adjectives,
+        prompt_version: promptData.version,
+        gpt_response: gptResponse
+      }])
+      .select()
+      .single();
+
+    if (insertError) {
+      console.error('Failed to store wizard data:', insertError);
+      throw new Error('Failed to store wizard configuration');
+    }
+
+    // Return success response
+    return NextResponse.json({
+      job_id: jobId,
+      status: 'success',
+      data: {
+        ...wizardData,
+        gpt_response: gptResponse
+      }
+    }, { status: 200 });
+
+  } catch (error) {
+    console.error('Wizard API error:', error);
+
+    // Handle validation errors
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({
+        error: 'Validation error',
+        details: error.errors
+      }, { status: 400 });
+    }
+
+    // Handle other errors
+    const message = error instanceof Error ? error.message : 'Internal server error';
+    return NextResponse.json({
+      error: message
+    }, { status: 500 });
+  }
+}
+
+// GET endpoint to retrieve wizard results by job_id
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const jobId = searchParams.get('job_id');
+
+    if (!jobId) {
+      return NextResponse.json({
+        error: 'job_id parameter is required'
+      }, { status: 400 });
+    }
+
+    // Validate UUID format
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(jobId)) {
+      return NextResponse.json({
+        error: 'Invalid job_id format'
+      }, { status: 400 });
+    }
+
+    // Fetch the wizard data
+    const { data, error } = await supabase
+      .from('wizard_inputs')
+      .select('*')
+      .eq('job_id', jobId)
+      .single();
+
+    if (error || !data) {
+      return NextResponse.json({
+        error: 'Wizard configuration not found'
+      }, { status: 404 });
+    }
+
+    return NextResponse.json({
+      status: 'success',
+      data
+    }, { status: 200 });
+
+  } catch (error) {
+    console.error('Wizard GET error:', error);
+    return NextResponse.json({
+      error: 'Internal server error'
+    }, { status: 500 });
+  }
+}

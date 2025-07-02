@@ -1,0 +1,214 @@
+name: Router Downgrade
+
+on:
+  workflow_dispatch:
+    inputs:
+      alert_id:
+        description: 'AgentOps Alert ID'
+        required: true
+        type: string
+      metric_value:
+        description: 'P95 Latency value (seconds)'
+        required: true
+        type: string
+      threshold:
+        description: 'Threshold value (seconds)'
+        required: true
+        type: string
+      timestamp:
+        description: 'Alert timestamp'
+        required: true
+        type: string
+      reason:
+        description: 'Reason for downgrade'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  downgrade-router:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Git
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Create rollback branch
+        run: |
+          BRANCH_NAME="rollback/auto-downgrade-$(date +%Y%m%d-%H%M%S)"
+          git checkout -b "$BRANCH_NAME"
+          echo "ROLLBACK_BRANCH=$BRANCH_NAME" >> $GITHUB_ENV
+
+      - name: Downgrade OpenRouter mode
+        run: |
+          # Update .env file if it exists
+          if [ -f .env ]; then
+            echo "Updating .env file..."
+            # Change OPENROUTER_MODE to manual
+            if grep -q "^OPENROUTER_MODE=" .env; then
+              sed -i 's/^OPENROUTER_MODE=.*/OPENROUTER_MODE=manual/' .env
+            else
+              echo "OPENROUTER_MODE=manual" >> .env
+            fi
+            
+            # Set default model to GPT-4o
+            if grep -q "^OPENROUTER_DEFAULT_MODEL=" .env; then
+              sed -i 's/^OPENROUTER_DEFAULT_MODEL=.*/OPENROUTER_DEFAULT_MODEL=openai\/gpt-4o/' .env
+            else
+              echo "OPENROUTER_DEFAULT_MODEL=openai/gpt-4o" >> .env
+            fi
+          fi
+          
+          # Update .env.example
+          if [ -f .env.example ]; then
+            echo "Updating .env.example..."
+            sed -i 's/^OPENROUTER_MODE=.*/OPENROUTER_MODE=manual/' .env.example
+          fi
+          
+          # Create or update rollback configuration
+          cat > config/rollback.json << EOF
+          {
+            "timestamp": "${{ inputs.timestamp }}",
+            "alert_id": "${{ inputs.alert_id }}",
+            "metric_value": ${{ inputs.metric_value }},
+            "threshold": ${{ inputs.threshold }},
+            "reason": "${{ inputs.reason }}",
+            "applied_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "changes": {
+              "OPENROUTER_MODE": "manual",
+              "OPENROUTER_DEFAULT_MODEL": "openai/gpt-4o"
+            }
+          }
+          EOF
+
+      - name: Create rollback documentation
+        run: |
+          cat > ROLLBACK.md << EOF
+          # Automatic Router Downgrade
+          
+          This rollback was automatically triggered by AgentOps monitoring.
+          
+          ## Alert Details
+          - **Alert ID**: ${{ inputs.alert_id }}
+          - **Timestamp**: ${{ inputs.timestamp }}
+          - **Metric**: P95 Latency
+          - **Value**: ${{ inputs.metric_value }}s
+          - **Threshold**: ${{ inputs.threshold }}s
+          
+          ## Reason
+          ${{ inputs.reason }}
+          
+          ## Changes Applied
+          - Changed \`OPENROUTER_MODE\` from \`auto\` to \`manual\`
+          - Set default model to \`openai/gpt-4o\` for stability
+          
+          ## To Revert
+          1. Change \`OPENROUTER_MODE\` back to \`auto\` in \`.env\`
+          2. Remove or update \`OPENROUTER_DEFAULT_MODEL\` as needed
+          3. Delete \`config/rollback.json\`
+          
+          ## Monitoring
+          - Check [AgentOps Dashboard](https://dashboard.agentops.ai) for current metrics
+          - Review [Langfuse Traces](https://cloud.langfuse.com) for performance data
+          
+          ---
+          *This rollback was performed automatically at $(date -u +%Y-%m-%dT%H:%M:%SZ)*
+          EOF
+
+      - name: Commit changes
+        run: |
+          git add -A
+          git commit -m "chore: auto-downgrade router due to high latency
+          
+          Alert ID: ${{ inputs.alert_id }}
+          P95 Latency: ${{ inputs.metric_value }}s (threshold: ${{ inputs.threshold }}s)
+          
+          Changes:
+          - Set OPENROUTER_MODE=manual
+          - Set default model to openai/gpt-4o
+          
+          Reason: ${{ inputs.reason }}"
+
+      - name: Push changes
+        run: |
+          git push origin "$ROLLBACK_BRANCH"
+
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: ${{ env.ROLLBACK_BRANCH }}
+          title: "🚨 Auto-Rollback: Downgrade Router due to High Latency"
+          body: |
+            ## 🚨 Automatic Router Downgrade
+            
+            This PR was automatically created due to high P95 latency detected by AgentOps.
+            
+            ### Alert Details
+            - **Alert ID**: `${{ inputs.alert_id }}`
+            - **Timestamp**: ${{ inputs.timestamp }}
+            - **P95 Latency**: **${{ inputs.metric_value }}s** (threshold: ${{ inputs.threshold }}s)
+            
+            ### Changes
+            - ✅ Changed `OPENROUTER_MODE` from `auto` to `manual`
+            - ✅ Set default model to `openai/gpt-4o` for stability
+            - ✅ Created rollback configuration in `config/rollback.json`
+            
+            ### Next Steps
+            1. **Review and merge this PR** to apply the downgrade immediately
+            2. **Monitor metrics** in [AgentOps Dashboard](https://dashboard.agentops.ai)
+            3. **Investigate root cause** of the latency spike
+            4. **Plan recovery** once the issue is resolved
+            
+            ### Recovery
+            To revert this rollback once the issue is resolved:
+            1. Set `OPENROUTER_MODE=auto` in `.env`
+            2. Remove `OPENROUTER_DEFAULT_MODEL` or set to preferred model
+            3. Delete `config/rollback.json`
+            
+            ---
+            ⚠️ **This is an automated rollback. Please review carefully before merging.**
+          labels: |
+            rollback
+            high-priority
+            automated
+          draft: false
+
+      - name: Send notification (optional)
+        if: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          curl -X POST ${{ secrets.SLACK_WEBHOOK_URL }} \
+            -H 'Content-Type: application/json' \
+            -d '{
+              "text": "🚨 *Router Auto-Downgrade Triggered*",
+              "attachments": [{
+                "color": "danger",
+                "fields": [
+                  {
+                    "title": "P95 Latency",
+                    "value": "${{ inputs.metric_value }}s (threshold: ${{ inputs.threshold }}s)",
+                    "short": true
+                  },
+                  {
+                    "title": "Action Taken",
+                    "value": "Switched to manual mode with GPT-4o",
+                    "short": true
+                  },
+                  {
+                    "title": "Pull Request",
+                    "value": "<${{ steps.create-pr.outputs.pull-request-url }}|View PR>",
+                    "short": false
+                  }
+                ]
+              }]
+            }'

@@ -1,5 +1,6 @@
-import { StateGraph, Annotation, MemorySaver } from '@langchain/langgraph';
+import { StateGraph, Annotation } from '@langchain/langgraph';
 import { BaseMessage, HumanMessage, AIMessage } from '@langchain/core/messages';
+import { checkpointer } from './graphStore';
 
 // Define the state annotation
 const GraphState = Annotation.Root({
@@ -111,8 +112,6 @@ export function createGraph() {
   return workflow;
 }
 
-// Memory/checkpointer setup
-const memory = new MemorySaver();
 
 // Main execution function
 export async function runGraph(
@@ -120,7 +119,7 @@ export async function runGraph(
   threadId: string = 'default-thread'
 ) {
   const workflow = createGraph();
-  const graph = workflow.compile({ checkpointer: memory });
+  const graph = workflow.compile({ checkpointer });
   
   const initialState = {
     messages: [new HumanMessage({ content: input.message })],
@@ -148,7 +147,7 @@ export async function resumeGraph(
   newInput?: { message: string }
 ) {
   const workflow = createGraph();
-  const graph = workflow.compile({ checkpointer: memory });
+  const graph = workflow.compile({ checkpointer });
   
   const config = {
     configurable: {
@@ -180,4 +179,4 @@ export async function resumeGraph(
 }
 
 // Export for testing
-export { memory, GraphState };
+export { checkpointer, GraphState };

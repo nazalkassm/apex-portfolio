@@ -1,0 +1,288 @@
+diff --git a/.github/workflows/edge-functions.yml b/.github/workflows/edge-functions.yml
+new file mode 100644
+index 0000000..e83fa4b
+--- /dev/null
++++ b/.github/workflows/edge-functions.yml
+@@ -0,0 +1,117 @@
++name: Deploy Edge Functions
++
++on:
++  push:
++    branches: [main]
++    paths:
++      - 'supabase/functions/**'
++      - '.github/workflows/edge-functions.yml'
++  pull_request:
++    branches: [main]
++    paths:
++      - 'supabase/functions/**'
++      - '.github/workflows/edge-functions.yml'
++
++jobs:
++  deploy:
++    runs-on: ubuntu-latest
++    env:
++      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
++      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
++      PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
++    steps:
++      - name: Checkout code
++        uses: actions/checkout@v4
++
++      - name: Setup Supabase CLI
++        uses: supabase/setup-cli@v1
++        with:
++          version: latest
++
++      - name: Verify Deno runtime version
++        run: |
++          echo "Checking Deno runtime version..."
++          if [ -f "supabase/functions/.runtime" ]; then
++            runtime_version=$(cat supabase/functions/.runtime)
++            echo "Runtime version: $runtime_version"
++            if [[ "$runtime_version" != "deno@1.43.0" ]]; then
++              echo "Error: Expected deno@1.43.0 but found $runtime_version"
++              exit 1
++            fi
++          else
++            echo "Error: .runtime file not found"
++            exit 1
++          fi
++
++      - name: Setup Deno
++        uses: denoland/setup-deno@v1
++        with:
++          deno-version: v1.43.0
++
++      - name: Test WASM module loading
++        run: |
++          cd supabase/functions/wasm-ping
++          echo "Testing WASM module in wasm-ping function..."
++          deno run --allow-net index.ts &
++          server_pid=$!
++          sleep 2
++          
++          # Test the function
++          response=$(curl -s http://localhost:8000?a=5&b=3)
++          echo "Response: $response"
++          
++          # Verify WASM is working
++          if [[ $(echo "$response" | jq -r '.wasm_enabled') != "true" ]]; then
++            echo "Error: WASM is not enabled"
++            kill $server_pid
++            exit 1
++          fi
++          
++          # Verify calculation result
++          result=$(echo "$response" | jq -r '.calculation.result')
++          if [[ "$result" != "8" ]]; then
++            echo "Error: Expected result 8 but got $result"
++            kill $server_pid
++            exit 1
++          fi
++          
++          echo "✅ WASM module test passed!"
++          kill $server_pid
++
++      - name: Link Supabase project
++        if: github.event_name == 'push'
++        run: |
++          supabase link --project-ref $PROJECT_ID
++
++      - name: Deploy Edge Functions
++        if: github.event_name == 'push'
++        run: |
++          # Deploy all functions
++          for function_dir in supabase/functions/*/; do
++            if [ -d "$function_dir" ] && [ -f "$function_dir/index.ts" ]; then
++              function_name=$(basename "$function_dir")
++              echo "Deploying function: $function_name"
++              supabase functions deploy $function_name --no-verify-jwt
++            fi
++          done
++
++      - name: Test deployed wasm-ping function
++        if: github.event_name == 'push'
++        run: |
++          # Get the function URL
++          FUNCTION_URL="https://$PROJECT_ID.supabase.co/functions/v1/wasm-ping"
++          
++          # Test the deployed function
++          response=$(curl -s "$FUNCTION_URL?a=10&b=20" \
++            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
++            -H "Content-Type: application/json")
++          
++          echo "Deployed function response: $response"
++          
++          # Verify WASM is working in production
++          if [[ $(echo "$response" | jq -r '.wasm_enabled') == "true" ]]; then
++            echo "✅ WASM is enabled in production!"
++          else
++            echo "❌ WASM is not working in production"
++            exit 1
++          fi
+diff --git a/supabase/functions/.runtime b/supabase/functions/.runtime
+new file mode 100644
+index 0000000..c7ad4d5
+--- /dev/null
++++ b/supabase/functions/.runtime
+@@ -0,0 +1 @@
++deno@1.43.0
+diff --git a/supabase/functions/deno.json b/supabase/functions/deno.json
+new file mode 100644
+index 0000000..f32c45f
+--- /dev/null
++++ b/supabase/functions/deno.json
+@@ -0,0 +1,27 @@
++{
++  "compilerOptions": {
++    "allowJs": true,
++    "lib": ["deno.window"],
++    "strict": true
++  },
++  "lint": {
++    "files": {
++      "include": ["**/*.ts", "**/*.tsx"],
++      "exclude": ["**/node_modules/**"]
++    },
++    "rules": {
++      "tags": ["recommended"],
++      "include": ["ban-untagged-todo"],
++      "exclude": ["no-unused-vars"]
++    }
++  },
++  "fmt": {
++    "files": {
++      "include": ["**/*.ts", "**/*.tsx"],
++      "exclude": ["**/node_modules/**"]
++    },
++    "options": {
++      "useTabs": false,
++      "lineWidth": 80,
++      "indentWidth": 2,
++      "singleQuote": false,
++      "proseWrap": "preserve"
++    }
++  }
++}
+diff --git a/supabase/functions/wasm-ping/index.ts b/supabase/functions/wasm-ping/index.ts
+new file mode 100644
+index 0000000..f24e9f5
+--- /dev/null
++++ b/supabase/functions/wasm-ping/index.ts
+@@ -0,0 +1,82 @@
++import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
++
++// Base64 encoded minimal WASM module that exports an add function
++// This is a tiny WASM module (70 bytes) that adds two numbers
++const WASM_BASE64 = "AGFzbQEAAAABBwFgAn9/AX8DAgEABwcBA2FkZAAACgkBBwAgACABagsAEARuYW1lAQYBAANhZGQ=";
++
++// Decode base64 to get WASM bytes
++function base64ToBytes(base64: string): Uint8Array {
++  const binaryString = atob(base64);
++  const bytes = new Uint8Array(binaryString.length);
++  for (let i = 0; i < binaryString.length; i++) {
++    bytes[i] = binaryString.charCodeAt(i);
++  }
++  return bytes;
++}
++
++// Load and instantiate WASM module
++const wasmBytes = base64ToBytes(WASM_BASE64);
++const wasmModule = await WebAssembly.compile(wasmBytes);
++const wasmInstance = await WebAssembly.instantiate(wasmModule);
++
++// Get the exported add function
++const { add } = wasmInstance.exports as { add: (a: number, b: number) => number };
++
++serve(async (req) => {
++  const corsHeaders = {
++    "Access-Control-Allow-Origin": "*",
++    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
++  };
++
++  // Handle CORS preflight requests
++  if (req.method === "OPTIONS") {
++    return new Response("ok", { headers: corsHeaders });
++  }
++
++  try {
++    const url = new URL(req.url);
++    
++    // Parse query parameters
++    const a = parseInt(url.searchParams.get("a") || "0", 10);
++    const b = parseInt(url.searchParams.get("b") || "0", 10);
++    
++    // Call WASM function
++    const result = add(a, b);
++    
++    // Return response
++    return new Response(
++      JSON.stringify({
++        message: "WASM ping successful!",
++        wasm_enabled: true,
++        calculation: {
++          a,
++          b,
++          result,
++          operation: "add"
++        },
++        runtime: {
++          deno: Deno.version.deno,
++          v8: Deno.version.v8,
++          typescript: Deno.version.typescript,
++        },
++        timestamp: new Date().toISOString()
++      }),
++      {
++        headers: {
++          ...corsHeaders,
++          "Content-Type": "application/json",
++        },
++        status: 200,
++      }
++    );
++  } catch (error) {
++    return new Response(
++      JSON.stringify({
++        error: error instanceof Error ? error.message : "Unknown error",
++        wasm_enabled: false,
++      }),
++      {
++        headers: {
++          ...corsHeaders,
++          "Content-Type": "application/json",
++        },
++        status: 500,
++      }
++    );
++  }
++});
+diff --git a/supabase/functions/wasm-ping/wasm-source.wat b/supabase/functions/wasm-ping/wasm-source.wat
+new file mode 100644
+index 0000000..8d2e94a
+--- /dev/null
++++ b/supabase/functions/wasm-ping/wasm-source.wat
+@@ -0,0 +1,20 @@
++;; WebAssembly Text Format source for the add function
++;; This compiles to the base64 string used in index.ts
++
++(module
++  ;; Define function type: (i32, i32) -> i32
++  (func $add (param $a i32) (param $b i32) (result i32)
++    ;; Get first parameter
++    local.get $a
++    ;; Get second parameter
++    local.get $b
++    ;; Add them together
++    i32.add
++  )
++  
++  ;; Export the function
++  (export "add" (func $add))
++)
++
++;; To compile this to WASM:
++;; 1. Install wat2wasm from WABT (WebAssembly Binary Toolkit)
++;; 2. Run: wat2wasm wasm-source.wat -o add.wasm
++;; 3. Convert to base64: base64 -i add.wasm -o add.wasm.base64

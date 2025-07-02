@@ -18,6 +18,7 @@
     "@apex-portfolio/ui": "workspace:*",
     "@langchain/core": "^0.3.61",
     "@langchain/langgraph": "^0.3.5",
+    "@langchain/langgraph-checkpoint-sqlite": "^0.1.5",
     "langfuse": "^3.37.6",
     "next": "14.2.3",
     "react": "^18.2.0",

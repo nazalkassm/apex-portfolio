@@ -1,0 +1,304 @@
+name: Builder Pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: 'Job ID from wizard/agent pipeline'
+        required: true
+        type: string
+      target_branch:
+        description: 'Target branch for PR'
+        required: false
+        default: 'main'
+        type: string
+  
+  # Can also be triggered by other workflows
+  workflow_call:
+    inputs:
+      job_id:
+        required: true
+        type: string
+      target_branch:
+        required: false
+        default: 'main'
+        type: string
+
+env:
+  DOCKER_BUILDKIT: 1
+
+jobs:
+  generate-pages:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Create feature branch
+        id: create-branch
+        run: |
+          BRANCH_NAME="generated/portfolio-${{ inputs.job_id }}-$(date +%Y%m%d-%H%M%S)"
+          git checkout -b "$BRANCH_NAME"
+          echo "branch_name=$BRANCH_NAME" >> $GITHUB_OUTPUT
+
+      - name: Build Docker image
+        run: |
+          docker build -f Dockerfile.builder -t apex-builder:latest .
+
+      - name: Fetch agent outputs from Supabase
+        id: fetch-data
+        env:
+          SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          # Create data directory
+          mkdir -p builder-data
+          
+          # Fetch data using curl (or you could use a Node script)
+          echo "Fetching data for job_id: ${{ inputs.job_id }}"
+          
+          # This would be replaced with actual Supabase queries
+          # For now, creating a mock data structure
+          cat > builder-data/agent-outputs.json << 'EOF'
+          {
+            "job_id": "${{ inputs.job_id }}",
+            "wizard": {
+              "name": "Generated Portfolio",
+              "headline": "Professional Portfolio",
+              "style_adjectives": ["modern", "clean", "professional"]
+            },
+            "strategist": {
+              "sections": ["Home", "About", "Portfolio", "Contact"],
+              "seo_keywords": ["portfolio", "professional", "developer"]
+            },
+            "copywriter": {
+              "Home": {
+                "final": "Welcome to my professional portfolio..."
+              }
+            },
+            "designer": {
+              "theme": {
+                "colors": {
+                  "primary": "#3B82F6",
+                  "secondary": "#10B981"
+                }
+              }
+            }
+          }
+          EOF
+
+      - name: Run builder in Docker
+        run: |
+          docker run --rm \
+            -v $(pwd):/app \
+            -v $(pwd)/builder-data:/data:ro \
+            -e CLAUDE_API_KEY="${{ secrets.CLAUDE_API_KEY || 'mock-key-for-testing' }}" \
+            -e JOB_ID="${{ inputs.job_id }}" \
+            -e MAX_TOKENS=8000 \
+            apex-builder:latest \
+            bash scripts/run-builder.sh
+
+      - name: Lint generated code
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm -r --filter="./apps/web" lint
+
+      - name: Run tests
+        run: |
+          pnpm -r --filter="./apps/web" test:run
+
+      - name: Install Playwright
+        run: |
+          pnpm add -D @playwright/test @playwright/test playwright -w
+          pnpm exec playwright install chromium
+
+      - name: Run smoke tests
+        run: |
+          # Start the dev server in background
+          pnpm -r --filter="./apps/web" dev &
+          SERVER_PID=$!
+          
+          # Wait for server to be ready
+          echo "Waiting for server to start..."
+          for i in {1..30}; do
+            if curl -s http://localhost:3000 > /dev/null; then
+              echo "Server is ready!"
+              break
+            fi
+            sleep 2
+          done
+          
+          # Run Playwright smoke tests
+          pnpm exec playwright test playwright/specs/smoke.spec.ts
+          
+          # Clean up
+          kill $SERVER_PID || true
+
+      - name: Commit generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          
+          git add apps/web/generated
+          git add -f playwright/specs/smoke.spec.ts || true
+          
+          git commit -m "feat: generate portfolio pages for job ${{ inputs.job_id }}
+
+          Generated Next.js 14 pages using outputs from:
+          - Wizard configuration
+          - Strategist site structure
+          - Copywriter content
+          - Designer theme tokens
+          
+          All code has been validated:
+          ✅ Passes pnpm lint
+          ✅ Passes pnpm test
+          ✅ Passes Playwright smoke tests"
+
+      - name: Push changes
+        run: |
+          git push origin "${{ steps.create-branch.outputs.branch_name }}"
+
+      - name: Create Pull Request
+        id: create-pr
+        uses: peter-evans/create-pull-request@v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: ${{ steps.create-branch.outputs.branch_name }}
+          base: ${{ inputs.target_branch }}
+          title: "Generated Portfolio Pages - Job ${{ inputs.job_id }}"
+          body: |
+            ## 🤖 Auto-Generated Portfolio Pages
+            
+            This PR contains generated Next.js 14 pages based on the agent pipeline outputs.
+            
+            ### Job Details
+            - **Job ID**: `${{ inputs.job_id }}`
+            - **Generated Branch**: `${{ steps.create-branch.outputs.branch_name }}`
+            - **Target Branch**: `${{ inputs.target_branch }}`
+            
+            ### Validation Results
+            - ✅ Code passes `pnpm lint`
+            - ✅ Code passes `pnpm test`
+            - ✅ Playwright smoke tests pass
+            
+            ### Generated Files
+            The following files have been created in `apps/web/generated/`:
+            - Page components for each section
+            - Layout with theme integration
+            - SEO metadata configuration
+            
+            ### Next Steps
+            1. Review the generated code
+            2. Test the preview deployment
+            3. Merge when ready
+            
+            ---
+            *This PR was automatically generated by the Builder Pipeline*
+          labels: |
+            generated
+            portfolio
+            automated
+
+      - name: Deploy to Vercel Preview
+        id: vercel-deploy
+        uses: amondnet/vercel-action@v25
+        with:
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          vercel-args: '--prod'
+          scope: ${{ secrets.VERCEL_ORG_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-comment: false  # We'll use our custom comment script
+        env:
+          VERCEL_ENV_NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          VERCEL_ENV_NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
+          VERCEL_ENV_SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          VERCEL_ENV_OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          VERCEL_ENV_OPENROUTER_MODE: 'manual'
+          VERCEL_ENV_OPENROUTER_DEFAULT_MODEL: 'openai/gpt-4o'
+
+      - name: Comment PR with preview URL
+        if: success() && steps.create-pr.outputs.pull-request-number
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
+          PREVIEW_URL: ${{ steps.vercel-deploy.outputs.preview-url }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          pnpm tsx scripts/comment-preview-url.ts
+
+      - name: Wait for deployment to be ready
+        run: |
+          echo "Waiting for deployment to be ready..."
+          PREVIEW_URL="${{ steps.vercel-deploy.outputs.preview-url }}"
+          
+          for i in {1..30}; do
+            if curl -s -o /dev/null -w "%{http_code}" "$PREVIEW_URL" | grep -q "200"; then
+              echo "✅ Deployment is ready!"
+              break
+            fi
+            echo "Waiting... (attempt $i/30)"
+            sleep 10
+          done
+
+      - name: Run deployment verification
+        if: success()
+        env:
+          PREVIEW_URL: ${{ steps.vercel-deploy.outputs.preview-url }}
+        run: |
+          # Verify robots.txt is accessible
+          echo "Checking robots.txt..."
+          curl -f "$PREVIEW_URL/robots.txt" || exit 1
+          
+          # Verify main pages are accessible
+          for path in "/" "/about" "/portfolio" "/contact"; do
+            echo "Checking $path..."
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$PREVIEW_URL$path")
+            if [ "$STATUS" != "200" ]; then
+              echo "❌ Failed to access $path (status: $STATUS)"
+              exit 1
+            fi
+          done
+          
+          echo "✅ All pages are accessible!"
+
+      - name: Fail if deployment failed
+        if: failure()
+        run: |
+          echo "❌ Deployment failed or verification failed"
+          exit 1
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-portfolio-${{ inputs.job_id }}
+          path: |
+            apps/web/generated/
+            builder-data/
+          retention-days: 7
+
+  notify-completion:
+    needs: generate-pages
+    runs-on: ubuntu-latest
+    if: always()
+    
+    steps:
+      - name: Send notification
+        run: |
+          if [ "${{ needs.generate-pages.result }}" == "success" ]; then
+            echo "✅ Builder pipeline completed successfully for job ${{ inputs.job_id }}"
+          else
+            echo "❌ Builder pipeline failed for job ${{ inputs.job_id }}"
+          fi

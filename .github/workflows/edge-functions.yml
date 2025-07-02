@@ -1,0 +1,117 @@
+name: Deploy Edge Functions
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - '.github/workflows/edge-functions.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - '.github/workflows/edge-functions.yml'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Verify Deno runtime version
+        run: |
+          echo "Checking Deno runtime version..."
+          if [ -f "supabase/functions/.runtime" ]; then
+            runtime_version=$(cat supabase/functions/.runtime)
+            echo "Runtime version: $runtime_version"
+            if [[ "$runtime_version" != "deno@1.43.0" ]]; then
+              echo "Error: Expected deno@1.43.0 but found $runtime_version"
+              exit 1
+            fi
+          else
+            echo "Error: .runtime file not found"
+            exit 1
+          fi
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v1
+        with:
+          deno-version: v1.43.0
+
+      - name: Test WASM module loading
+        run: |
+          cd supabase/functions/wasm-ping
+          echo "Testing WASM module in wasm-ping function..."
+          deno run --allow-net index.ts &
+          server_pid=$!
+          sleep 2
+          
+          # Test the function
+          response=$(curl -s http://localhost:8000?a=5&b=3)
+          echo "Response: $response"
+          
+          # Verify WASM is working
+          if [[ $(echo "$response" | jq -r '.wasm_enabled') != "true" ]]; then
+            echo "Error: WASM is not enabled"
+            kill $server_pid
+            exit 1
+          fi
+          
+          # Verify calculation result
+          result=$(echo "$response" | jq -r '.calculation.result')
+          if [[ "$result" != "8" ]]; then
+            echo "Error: Expected result 8 but got $result"
+            kill $server_pid
+            exit 1
+          fi
+          
+          echo "✅ WASM module test passed!"
+          kill $server_pid
+
+      - name: Link Supabase project
+        if: github.event_name == 'push'
+        run: |
+          supabase link --project-ref $PROJECT_ID
+
+      - name: Deploy Edge Functions
+        if: github.event_name == 'push'
+        run: |
+          # Deploy all functions
+          for function_dir in supabase/functions/*/; do
+            if [ -d "$function_dir" ] && [ -f "$function_dir/index.ts" ]; then
+              function_name=$(basename "$function_dir")
+              echo "Deploying function: $function_name"
+              supabase functions deploy $function_name --no-verify-jwt
+            fi
+          done
+
+      - name: Test deployed wasm-ping function
+        if: github.event_name == 'push'
+        run: |
+          # Get the function URL
+          FUNCTION_URL="https://$PROJECT_ID.supabase.co/functions/v1/wasm-ping"
+          
+          # Test the deployed function
+          response=$(curl -s "$FUNCTION_URL?a=10&b=20" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "Content-Type: application/json")
+          
+          echo "Deployed function response: $response"
+          
+          # Verify WASM is working in production
+          if [[ $(echo "$response" | jq -r '.wasm_enabled') == "true" ]]; then
+            echo "✅ WASM is enabled in production!"
+          else
+            echo "❌ WASM is not working in production"
+            exit 1
+          fi
