@@ -6,6 +6,9 @@ export async function POST(request: NextRequest) {
   try {
     const envelope = await request.text();
     const piece = envelope.split('\n')[0];
+    if (!piece) {
+      throw new Error('Invalid envelope format');
+    }
     const header = JSON.parse(piece);
     const dsn = new URL(header.dsn);
     const project_id = dsn.pathname.replace('/', '');

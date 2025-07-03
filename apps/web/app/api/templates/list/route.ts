@@ -2,17 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import { templatesManifest } from '@repo/templates';
 import Stripe from 'stripe';
 
+// Force dynamic rendering for this route
+export const dynamic = 'force-dynamic';
+
 // Initialize Stripe if API key is available
 let stripe: Stripe | null = null;
 if (process.env.STRIPE_SECRET_KEY) {
   stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-    apiVersion: '2024-10-28.acacia',
+    apiVersion: '2025-02-24.acacia',
   });
 }
 
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
+    const searchParams = request.nextUrl.searchParams;
     const includeStripePrices = searchParams.get('includeStripePrices') === 'true';
 
     let templates = templatesManifest.templates;

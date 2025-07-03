@@ -32,12 +32,12 @@ export async function chat(
         max_tokens: options.maxTokens ?? 1000,
       },
       {
-        modelHint: options.model,
-        role: options.role,
+        modelHint: options.model || 'auto',
+        role: options.role || 'analyzer',
       }
     );
 
-    return response.data.choices[0].message?.content || '';
+    return response?.data?.choices?.[0]?.message?.content || '';
   } catch (error) {
     console.error('[AI Router] Error:', error);
     throw new Error('Failed to get AI response');
@@ -70,14 +70,14 @@ export async function* streamChat(
         stream: true,
       },
       {
-        modelHint: options.model,
-        role: options.role,
+        modelHint: options.model || 'auto',
+        role: options.role || 'analyzer',
       }
     );
 
     // In a real implementation, this would handle SSE streaming
     // For now, just yield the complete response
-    yield response.data.choices[0].delta?.content || '';
+    yield response?.data?.choices?.[0]?.delta?.content || '';
   } catch (error) {
     console.error('[AI Router] Stream error:', error);
     throw new Error('Failed to stream AI response');

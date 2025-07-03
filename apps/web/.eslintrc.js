@@ -1,4 +1,4 @@
 module.exports = {
   root: true,
-  extends: ['@apex-portfolio/config/eslint/next'],
+  extends: [require.resolve('@apex-portfolio/config/eslint/next')],
 };

@@ -1,5 +1,4 @@
 import { BetaAnalyticsDataClient } from '@google-analytics/data';
-import { google } from 'googleapis';
 
 export interface GAMetrics {
   pageViews: number;

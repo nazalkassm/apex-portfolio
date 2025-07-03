@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { headers } from 'next/headers';
 
 // Vercel Cron job authentication
-function isValidCronRequest(request: NextRequest): boolean {
+function isValidCronRequest(): boolean {
   const authHeader = headers().get('authorization');
   
   // In production, Vercel adds this header to cron requests
@@ -14,9 +14,9 @@ function isValidCronRequest(request: NextRequest): boolean {
   return true;
 }
 
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
   // Verify this is a legitimate cron request
-  if (!isValidCronRequest(request)) {
+  if (!isValidCronRequest()) {
     return NextResponse.json(
       { error: 'Unauthorized' },
       { status: 401 }

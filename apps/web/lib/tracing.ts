@@ -45,16 +45,22 @@ export function withRelease<T extends { tags?: string[] | null }>(span: T): T {
 }
 
 // Custom trace function that automatically adds release tags
-export const trace: typeof langfuse.trace = ((params: any, callback?: any) => {
+export const trace = <T = any>(params: any, callback?: (span: any) => T): T => {
   // Add release tag to trace params
   const paramsWithRelease = withRelease(params);
   
   const langfuseClient = getLangfuse();
-  if (callback) {
-    return langfuseClient.trace(paramsWithRelease, callback);
+  
+  // Create the trace
+  const traceResult = langfuseClient.trace(paramsWithRelease);
+  
+  if (callback && traceResult) {
+    // Execute callback with trace and return its result
+    return callback(traceResult);
   }
-  return langfuseClient.trace(paramsWithRelease);
-}) as any;
+  
+  return traceResult as any;
+};
 
 export const generation = (...args: Parameters<Langfuse['generation']>) => getLangfuse().generation(...args);
 

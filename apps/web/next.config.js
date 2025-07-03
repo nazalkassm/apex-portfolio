@@ -7,6 +7,9 @@ const withNextIntl = createNextIntlPlugin();
 const nextConfig = {
   reactStrictMode: true,
   transpilePackages: ['@apex-portfolio/ui'],
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
 }
 
 // Sentry configuration

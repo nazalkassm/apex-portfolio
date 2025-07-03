@@ -77,14 +77,17 @@ export function generateNextJsSitemap(baseUrl: string, dynamicPaths: string[] = 
   ];
 
   const allPaths = [...staticPages, ...dynamicPaths];
-  const currentDate = new Date().toISOString().split('T')[0];
+  const currentDate = new Date().toISOString().split('T')[0]!;
 
-  const pages: SitemapPage[] = allPaths.map(path => ({
-    loc: path,
-    lastmod: currentDate,
-    changefreq: path === '/' ? 'daily' : 'weekly',
-    priority: path === '/' ? 1.0 : path.startsWith('/templates') ? 0.8 : 0.5,
-  }));
+  const pages: SitemapPage[] = allPaths.map(path => {
+    const changefreq: 'daily' | 'weekly' = path === '/' ? 'daily' : 'weekly';
+    return {
+      loc: path,
+      lastmod: currentDate,
+      changefreq,
+      priority: path === '/' ? 1.0 : path.startsWith('/templates') ? 0.8 : 0.5,
+    };
+  });
 
   return generateSitemap({ baseUrl, pages });
 }

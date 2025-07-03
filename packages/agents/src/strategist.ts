@@ -154,7 +154,7 @@ Generate an optimal site map with sections and the top 10 SEO keywords for maxim
     const latency = Date.now() - startTime;
     
     // Parse and validate the response
-    const content = response.data.choices[0].message?.content;
+    const content = response.data.choices[0]?.message?.content;
     if (!content) {
       throw new Error('No content in model response');
     }
@@ -169,7 +169,7 @@ Generate an optimal site map with sections and the top 10 SEO keywords for maxim
     });
 
     // Store the results in Supabase
-    const { data: outputData, error: dbError } = await supabase
+    const { error: dbError } = await supabase
       .from('strategist_outputs')
       .insert([{
         job_id: state.jobId,

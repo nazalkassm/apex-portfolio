@@ -153,6 +153,9 @@ export class BudgetRouter {
     if (slaCompliantModels.length === 0) {
       // If no models meet SLA, pick the fastest from eligible models
       const fastestModel = eligibleModels.sort((a, b) => a.averageLatencyMs - b.averageLatencyMs)[0];
+      if (!fastestModel) {
+        throw new Error('[BudgetRouter] No eligible models available');
+      }
       console.warn(`[BudgetRouter] No models meet SLA of ${this.slaMs}ms, using fastest available: ${fastestModel.name}`);
       return fastestModel.name;
     }
@@ -163,6 +166,10 @@ export class BudgetRouter {
       const bCost = (b.costPerMillionTokens.input + b.costPerMillionTokens.output) / 2;
       return aCost - bCost;
     })[0];
+
+    if (!optimalModel) {
+      throw new Error('[BudgetRouter] No optimal model found');
+    }
 
     return optimalModel.name;
   }

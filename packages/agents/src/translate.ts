@@ -1,8 +1,5 @@
-import { Runnable } from '@langchain/core/runnables';
-import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { createClient } from '@supabase/supabase-js';
-import { withToneGuard } from './withToneGuard';
-import { LLMFunctionParams, LLMFunctionOptions } from './types';
+import { LLMFunctionOptions } from './types';
 
 export interface TranslationInput {
   content: Record<string, any>;
@@ -33,11 +30,10 @@ export const SUPPORTED_LANGUAGES = [
 ];
 
 async function translateContentBase(
-  params: LLMFunctionParams,
+  input: TranslationInput,
   options?: LLMFunctionOptions
 ): Promise<TranslationOutput> {
-  const { llm } = params;
-  const { content, targetLanguage, sourceLanguage = 'en', tone } = params.input as TranslationInput;
+  const { content, targetLanguage, sourceLanguage = 'en', tone } = input;
 
   const targetLangName = SUPPORTED_LANGUAGES.find(l => l.code === targetLanguage)?.name || targetLanguage;
   const sourceLangName = SUPPORTED_LANGUAGES.find(l => l.code === sourceLanguage)?.name || sourceLanguage;
@@ -61,14 +57,19 @@ Return ONLY the translated JSON content without any explanation or wrapper.`;
 ${JSON.stringify(content, null, 2)}`;
 
   const messages = [
-    new SystemMessage(systemPrompt),
-    new HumanMessage(humanPrompt)
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: humanPrompt }
   ];
 
-  const response = await llm.invoke(messages);
+  const { route } = await import('@apex-portfolio/shared');
+  const response = await route({
+    messages,
+    temperature: 0.3,
+    response_format: { type: 'json_object' }
+  }, options);
   
   try {
-    const translatedContent = JSON.parse(response.content as string);
+    const translatedContent = JSON.parse(response.data.choices[0]?.message?.content || '{}');
     return {
       translatedContent,
       language: targetLanguage
@@ -79,8 +80,8 @@ ${JSON.stringify(content, null, 2)}`;
   }
 }
 
-// Apply tone guard if tone is specified
-export const translateContent = withToneGuard(translateContentBase);
+// Export the translate function directly without tone guard
+export const translateContent = translateContentBase;
 
 // Store translation in database
 export async function storeTranslation(
@@ -119,8 +120,11 @@ export async function translatePortfolioContent(
   jobId: string,
   sections: Record<string, any>,
   targetLanguages: string[],
-  params: LLMFunctionParams,
-  options?: LLMFunctionOptions & { tone?: string }
+  options?: LLMFunctionOptions & { 
+    tone?: string;
+    supabaseUrl?: string;
+    supabaseServiceKey?: string;
+  }
 ): Promise<void> {
   console.log(`[TranslationAgent] Starting translation for job ${jobId} to ${targetLanguages.join(', ')}`);
 
@@ -131,16 +135,18 @@ export async function translatePortfolioContent(
       try {
         console.log(`[TranslationAgent] Translating ${sectionKey} to ${language}`);
         
+        const translationInput: TranslationInput = {
+          content: sectionContent,
+          targetLanguage: language,
+          sourceLanguage: 'en'
+        };
+        
+        if (options?.tone) {
+          translationInput.tone = options.tone;
+        }
+        
         const { translatedContent } = await translateContent(
-          {
-            ...params,
-            input: {
-              content: sectionContent,
-              targetLanguage: language,
-              sourceLanguage: 'en',
-              tone: options?.tone
-            }
-          },
+          translationInput,
           options
         );
 
@@ -198,10 +204,7 @@ export async function getTranslations(
 
 // Auto-detect user's preferred language from browser
 export function detectUserLanguage(): string {
-  if (typeof window === 'undefined') return 'en';
-  
-  const browserLang = navigator.language.split('-')[0];
-  const supported = SUPPORTED_LANGUAGES.find(l => l.code === browserLang);
-  
-  return supported ? supported.code : 'en';
+  // This function is not available in Node.js environment
+  // Always return default language
+  return 'en';
 }

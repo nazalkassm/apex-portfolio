@@ -357,7 +357,7 @@ export class OpenRouterClient {
     
     // If current model is not in fallback list, use the first fallback
     if (currentIndex === -1) {
-      return this.autoFallbackModels[0];
+      return this.autoFallbackModels[0] || currentModel;
     }
     
     // If we're already at the last fallback, stick with it
@@ -366,7 +366,7 @@ export class OpenRouterClient {
     }
     
     // Move to the next fallback model
-    return this.autoFallbackModels[currentIndex + 1];
+    return this.autoFallbackModels[currentIndex + 1] || currentModel;
   }
 
   /**
@@ -437,7 +437,7 @@ export function getOpenRouterClient(): OpenRouterClient {
 }
 
 export const openRouter = new Proxy({} as OpenRouterClient, {
-  get(target, prop, receiver) {
+  get(_target, prop, receiver) {
     const instance = getOpenRouterClient();
     return Reflect.get(instance, prop, receiver);
   }

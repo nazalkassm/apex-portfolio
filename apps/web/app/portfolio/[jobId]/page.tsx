@@ -1,6 +1,6 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { createClient } from '@/lib/supabase-client';
+import { supabase } from '@/lib/supabase-client';
 import SeoHead from '@/components/seo/SeoHead';
 import type { SeoMetaProps } from '@/components/seo/SeoHead';
 
@@ -12,15 +12,14 @@ interface PortfolioPageProps {
 
 // Generate dynamic metadata for SEO
 export async function generateMetadata({ params }: PortfolioPageProps): Promise<Metadata> {
-  const supabase = createClient();
   
   // Fetch portfolio data including OG metadata
   const { data: job } = await supabase
     .from('wizard_jobs')
     .select(`
-      wizard_inputs!inner(name, headline, bio_length, industry, style_adjectives),
-      strategist_outputs!inner(sections, seo_keywords),
-      copywriter_outputs!inner(section_copy)
+      wizard_inputs(name, headline, bio_length, industry, style_adjectives),
+      strategist_outputs(sections, seo_keywords),
+      copywriter_outputs(section_copy)
     `)
     .eq('id', params.jobId)
     .single();
@@ -42,16 +41,21 @@ export async function generateMetadata({ params }: PortfolioPageProps): Promise<
     .single();
 
   const { wizard_inputs, strategist_outputs, copywriter_outputs } = job;
-  const name = wizard_inputs.name;
-  const headline = wizard_inputs.headline;
-  const keywords = strategist_outputs.seo_keywords || [];
+  // Handle both array and object responses from Supabase joins
+  const wizardData = Array.isArray(wizard_inputs) ? wizard_inputs[0] : wizard_inputs;
+  const strategistData = Array.isArray(strategist_outputs) ? strategist_outputs[0] : strategist_outputs;
+  const copywriterData = Array.isArray(copywriter_outputs) ? copywriter_outputs[0] : copywriter_outputs;
+  
+  const name = wizardData?.name || 'Portfolio';
+  const headline = wizardData?.headline || '';
+  const keywords = strategistData?.seo_keywords || [];
   
   // Use OG data if available, otherwise fall back to generated values
   const ogTitle = ogData?.og_title || `${name} - ${headline}`;
   const ogDescription = ogData?.og_description || headline;
   
   // Extract bio from copywriter output for standard description
-  const aboutSection = copywriter_outputs?.section_copy?.find(
+  const aboutSection = copywriterData?.section_copy?.find(
     (section: any) => section.section === 'About'
   );
   const description = aboutSection?.content?.substring(0, 160) || headline;
@@ -87,7 +91,6 @@ export async function generateMetadata({ params }: PortfolioPageProps): Promise<
 }
 
 export default async function PortfolioPage({ params }: PortfolioPageProps) {
-  const supabase = createClient();
   
   // Fetch complete portfolio data
   const { data: job, error } = await supabase
@@ -95,10 +98,10 @@ export default async function PortfolioPage({ params }: PortfolioPageProps) {
     .select(`
       id,
       created_at,
-      wizard_inputs!inner(name, headline, bio_length, industry, style_adjectives),
-      strategist_outputs!inner(sections, seo_keywords),
-      copywriter_outputs!inner(section_copy),
-      designer_outputs!inner(color_palette, typography, layout_recommendations)
+      wizard_inputs(name, headline, bio_length, industry, style_adjectives),
+      strategist_outputs(sections, seo_keywords),
+      copywriter_outputs(section_copy),
+      designer_outputs(color_palette, typography, layout_recommendations)
     `)
     .eq('id', params.jobId)
     .single();
@@ -109,14 +112,20 @@ export default async function PortfolioPage({ params }: PortfolioPageProps) {
 
   const { wizard_inputs, strategist_outputs, copywriter_outputs, designer_outputs } = job;
   
+  // Handle both array and object responses from Supabase joins
+  const wizardData = Array.isArray(wizard_inputs) ? wizard_inputs[0] : wizard_inputs;
+  const strategistData = Array.isArray(strategist_outputs) ? strategist_outputs[0] : strategist_outputs;
+  const copywriterData = Array.isArray(copywriter_outputs) ? copywriter_outputs[0] : copywriter_outputs;
+  const designerData = Array.isArray(designer_outputs) ? designer_outputs[0] : designer_outputs;
+  
   // Extract portfolio data
-  const name = wizard_inputs.name;
-  const headline = wizard_inputs.headline;
-  const industry = wizard_inputs.industry;
-  const styleAdjectives = wizard_inputs.style_adjectives;
-  const sections = strategist_outputs.sections || [];
-  const seoKeywords = strategist_outputs.seo_keywords || [];
-  const sectionCopy = copywriter_outputs?.section_copy || [];
+  const name = wizardData?.name || 'Portfolio';
+  const headline = wizardData?.headline || '';
+  const industry = wizardData?.industry || '';
+  const styleAdjectives = wizardData?.style_adjectives || [];
+  const sections = strategistData?.sections || [];
+  const seoKeywords = strategistData?.seo_keywords || [];
+  const sectionCopy = copywriterData?.section_copy || [];
   
   // Build SEO meta props
   const seoMeta: SeoMetaProps = {
@@ -138,14 +147,14 @@ export default async function PortfolioPage({ params }: PortfolioPageProps) {
   };
 
   // Apply design tokens if available
-  const colorPalette = designer_outputs?.color_palette || {};
-  const typography = designer_outputs?.typography || {};
+  const colorPalette = designerData?.color_palette || {};
+  const typography = designerData?.typography || {};
 
   return (
     <>
       <SeoHead 
         meta={seoMeta} 
-        gaTrackingId={process.env.NEXT_PUBLIC_GA_TRACKING_ID}
+        gaTrackingId={process.env.NEXT_PUBLIC_GA_TRACKING_ID || ''}
       />
       
       <div className="min-h-screen" style={{

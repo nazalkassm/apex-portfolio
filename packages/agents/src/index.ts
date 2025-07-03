@@ -51,10 +51,13 @@ export {
 
 export {
   generateHeroImage,
-  ImageGenerationProvider,
-  ImageGenerationConfig,
-  ImageGenerationResult,
   OpenAIProvider,
   RunPodProvider,
   ImageGenerationFactory
+} from './image_gen.js';
+
+export type {
+  ImageGenerationProvider,
+  ImageGenerationConfig,
+  ImageGenerationResult
 } from './image_gen.js';

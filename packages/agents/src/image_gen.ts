@@ -109,8 +109,7 @@ export class RunPodProvider implements ImageGenerationProvider {
     // RunPod returns base64 encoded image
     if (response.data.output && response.data.output.image) {
       return {
-        url: `data:image/png;base64,${response.data.output.image}`,
-        tempUrl: undefined
+        url: `data:image/png;base64,${response.data.output.image}`
       };
     }
 
@@ -148,11 +147,15 @@ export async function generateHeroImage(
 ): Promise<ImageGenerationResult> {
   // Get configuration from environment if not provided
   const finalConfig: ImageGenerationConfig = {
-    openaiApiKey: config?.openaiApiKey || process.env.OPENAI_API_KEY,
-    runpodApiKey: config?.runpodApiKey || process.env.RUNPOD_API_KEY,
     supabaseUrl: config?.supabaseUrl || process.env.NEXT_PUBLIC_SUPABASE_URL!,
     supabaseServiceKey: config?.supabaseServiceKey || process.env.SUPABASE_SERVICE_KEY!
   };
+  
+  const openaiKey = config?.openaiApiKey || process.env.OPENAI_API_KEY;
+  const runpodKey = config?.runpodApiKey || process.env.RUNPOD_API_KEY;
+  
+  if (openaiKey) finalConfig.openaiApiKey = openaiKey;
+  if (runpodKey) finalConfig.runpodApiKey = runpodKey;
 
   // Create provider
   const provider = ImageGenerationFactory.createProvider(finalConfig);
@@ -174,6 +177,9 @@ export async function generateHeroImage(
   if (imageUrl.startsWith('data:image')) {
     // Handle base64 data URL (from RunPod)
     const base64Data = imageUrl.split(',')[1];
+    if (!base64Data) {
+      throw new Error('Invalid base64 data URL');
+    }
     imageBuffer = Buffer.from(base64Data, 'base64');
   } else {
     // Handle URL (from OpenAI)
@@ -186,7 +192,7 @@ export async function generateHeroImage(
 
   // Upload to Supabase Storage
   const fileName = `${jobId}-hero.png`;
-  const { data: uploadData, error: uploadError } = await supabase.storage
+  const { error: uploadError } = await supabase.storage
     .from('hero-images')
     .upload(fileName, imageBuffer, {
       contentType: 'image/png',
@@ -220,11 +226,15 @@ export async function generateOGImage(
 ): Promise<ImageGenerationResult> {
   // Get configuration from environment if not provided
   const finalConfig: ImageGenerationConfig = {
-    openaiApiKey: config?.openaiApiKey || process.env.OPENAI_API_KEY,
-    runpodApiKey: config?.runpodApiKey || process.env.RUNPOD_API_KEY,
     supabaseUrl: config?.supabaseUrl || process.env.NEXT_PUBLIC_SUPABASE_URL!,
     supabaseServiceKey: config?.supabaseServiceKey || process.env.SUPABASE_SERVICE_KEY!
   };
+  
+  const openaiKey = config?.openaiApiKey || process.env.OPENAI_API_KEY;
+  const runpodKey = config?.runpodApiKey || process.env.RUNPOD_API_KEY;
+  
+  if (openaiKey) finalConfig.openaiApiKey = openaiKey;
+  if (runpodKey) finalConfig.runpodApiKey = runpodKey;
 
   // Create provider
   const provider = ImageGenerationFactory.createProvider(finalConfig);
@@ -304,6 +314,9 @@ export async function generateOGImage(
   if (imageUrl.startsWith('data:image')) {
     // Handle base64 data URL (from RunPod)
     const base64Data = imageUrl.split(',')[1];
+    if (!base64Data) {
+      throw new Error('Invalid base64 data URL');
+    }
     imageBuffer = Buffer.from(base64Data, 'base64');
   } else {
     // Handle URL (from OpenAI)

@@ -12,7 +12,8 @@
     "allowImportingTsExtensions": false,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "strict": false
+    "strict": false,
+    "strictNullChecks": true
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist", "**/*.test.ts", "src/__mocks__", "vitest.config.ts"]

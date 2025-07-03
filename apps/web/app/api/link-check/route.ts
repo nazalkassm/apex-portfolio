@@ -2,14 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { headers } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 
-// Initialize Supabase client
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_KEY!
-);
+// Supabase client will be initialized in route handler
 
 // Vercel Cron job authentication
-function isValidCronRequest(request: NextRequest): boolean {
+function isValidCronRequest(_request: NextRequest): boolean {
   const authHeader = headers().get('authorization');
   
   if (process.env.NODE_ENV === 'production') {
@@ -27,6 +23,11 @@ function extractLinks(html: string, baseUrl: string): string[] {
 
   while ((match = linkRegex.exec(html)) !== null) {
     const href = match[1];
+    
+    // Skip if href is undefined
+    if (!href) {
+      continue;
+    }
     
     // Skip anchors, mailto, tel, and javascript links
     if (href.startsWith('#') || 
@@ -100,6 +101,19 @@ export async function GET(request: NextRequest) {
 
   const startTime = Date.now();
   const checkId = crypto.randomUUID();
+
+  // Initialize Supabase client first
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!supabaseUrl || !supabaseKey) {
+    return NextResponse.json(
+      { error: 'Server configuration error' },
+      { status: 500 }
+    );
+  }
+
+  const supabase = createClient(supabaseUrl, supabaseKey);
 
   try {
     // Get the deployment URL

@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import Stripe from 'stripe';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2024-12-18.acacia',
+  apiVersion: '2025-02-24.acacia',
 });
 
 export interface QuotaConfig {
@@ -77,7 +77,7 @@ export function withQuota(config: QuotaConfig) {
           if (customers.data.length > 0) {
             const customer = customers.data[0];
             const tierField = config.tierField || 'tier';
-            const customerTier = customer.metadata[tierField];
+            const customerTier = customer?.metadata?.[tierField];
 
             // If user has pro tier, set unlimited (high number)
             if (customerTier === 'pro' || customerTier === 'unlimited') {
@@ -105,13 +105,12 @@ export function withQuota(config: QuotaConfig) {
       }
 
       // Add usage info to request headers for downstream use
-      const modifiedRequest = request.clone();
-      modifiedRequest.headers.set('X-User-Id', user.id);
-      modifiedRequest.headers.set('X-Current-Usage', currentUsage.toString());
-      modifiedRequest.headers.set('X-Usage-Limit', effectiveLimit.toString());
+      request.headers.set('X-User-Id', user.id);
+      request.headers.set('X-Current-Usage', currentUsage.toString());
+      request.headers.set('X-Usage-Limit', effectiveLimit.toString());
 
       // Call the actual handler
-      return handler(modifiedRequest);
+      return handler(request);
     } catch (error) {
       console.error('Quota middleware error:', error);
       return NextResponse.json(

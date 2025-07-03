@@ -123,7 +123,7 @@ Write approximately 120 words that captures their unique value and personality.`
   );
 
   const latency = Date.now() - startTime;
-  const copy = response.data.choices[0].message?.content || '';
+  const copy = response.data.choices[0]?.message?.content || '';
   const tokens = response.data.usage?.total_tokens || 0;
 
   return { copy, tokens, latency };
@@ -165,7 +165,7 @@ Evaluate for tone drift and style consistency. Provide a risk score and detailed
   );
 
   const latency = Date.now() - startTime;
-  const content = response.data.choices[0].message?.content || '';
+  const content = response.data.choices[0]?.message?.content || '';
   const critique = critiqueResultSchema.parse(JSON.parse(content));
   const tokens = response.data.usage?.total_tokens || 0;
 
@@ -211,7 +211,7 @@ Return as JSON with keys: og_title, og_description, og_image_prompt`;
   );
 
   const latency = Date.now() - startTime;
-  const content = response.data.choices[0].message?.content || '';
+  const content = response.data.choices[0]?.message?.content || '';
   const parsed = JSON.parse(content);
   const tokens = response.data.usage?.total_tokens || 0;
 
@@ -335,21 +335,19 @@ Maintain the ~120 word length and ensure it aligns with the ${wizardData.style_a
       );
       
       totalLatency += (Date.now() - rewriteStart);
-      finalCopy = rewriteResponse.data.choices[0].message?.content || draftCopy;
+      finalCopy = rewriteResponse.data.choices[0]?.message?.content || draftCopy;
       rewriteTokens = rewriteResponse.data.usage?.total_tokens || 0;
     }
 
     // Generate OG metadata for the first section only
     let ogData: { ogTitle?: string; ogDescription?: string; ogImagePrompt?: string } = {};
-    let ogTokens = 0;
     
     if (section === strategistOutput.sections[0]) {
       console.log('[Copywriter] Generating OG metadata for first section...');
-      const { ogTitle, ogDescription, ogImagePrompt, tokens: ogMetaTokens, latency: ogLatency } = 
+      const { ogTitle, ogDescription, ogImagePrompt, latency: ogLatency } = 
         await generateOGMetadata(wizardData, strategistOutput);
       
       ogData = { ogTitle, ogDescription, ogImagePrompt };
-      ogTokens = ogMetaTokens;
       totalLatency += ogLatency;
       
       console.log('[Copywriter] OG metadata generated');

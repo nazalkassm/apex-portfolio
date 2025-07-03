@@ -10,7 +10,7 @@ export interface TracingInterface {
 
 // Default no-op tracing for when Langfuse is not available
 const noOpTracing: TracingInterface = {
-  trace: (params: any) => ({
+  trace: (_params: any) => ({
     id: 'no-op-trace',
     span: () => ({ end: () => {} }),
     update: () => {}
@@ -190,6 +190,9 @@ export function withToneGuard(
 
         // Enhance original prompt with critique feedback
         const lastMessage = params.messages[params.messages.length - 1];
+        if (!lastMessage) {
+          throw new Error('No messages to rewrite');
+        }
         const rewritePrompt = `${lastMessage.content}
 
 IMPORTANT: The previous attempt had tone consistency issues:
@@ -200,11 +203,11 @@ ${critique.suggestions.join('\n- ')}
 
 Ensure the content strictly adheres to the ${style} tone and uses these style adjectives: ${styleAdjectives.join(', ')}.`;
 
-        const rewriteParams = {
+        const rewriteParams: LLMFunctionParams = {
           ...params,
           messages: [
             ...params.messages.slice(0, -1),
-            { ...lastMessage, content: rewritePrompt }
+            { role: lastMessage.role, content: rewritePrompt }
           ]
         };
 

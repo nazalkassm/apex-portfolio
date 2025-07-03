@@ -125,9 +125,9 @@ export function hexToRgb(hex: string): { r: number; g: number; b: number } {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
   if (!result) throw new Error(`Invalid hex color: ${hex}`);
   return {
-    r: parseInt(result[1], 16),
-    g: parseInt(result[2], 16),
-    b: parseInt(result[3], 16)
+    r: parseInt(result[1]!, 16),
+    g: parseInt(result[2]!, 16),
+    b: parseInt(result[3]!, 16)
   };
 }
 
@@ -182,7 +182,7 @@ Ensure all colors work well together and support the desired aesthetic while max
   );
 
   const latency = Date.now() - startTime;
-  const content = response.data.choices[0].message?.content || '';
+  const content = response.data.choices[0]?.message?.content || '';
   const paletteData = JSON.parse(content);
   
   // Ensure RGB values are included
@@ -238,7 +238,7 @@ Make it production-ready and following Tailwind conventions.`;
   );
 
   const latency = Date.now() - startTime;
-  const content = response.data.choices[0].message?.content || '';
+  const content = response.data.choices[0]?.message?.content || '';
   const theme = tailwindThemeSchema.parse(JSON.parse(content));
   const tokens = response.data.usage?.total_tokens || 0;
 
@@ -257,7 +257,7 @@ function validateContrast(palette: ColorPalette): ContrastReport {
   });
   
   // Check palette using UI package function
-  const violations = checkPaletteContrast(colorPalette);
+  const violations = checkPaletteContrast({ colors: colorPalette });
   
   // Convert violations to our report format
   const pairs: ContrastReport['pairs'] = [];
@@ -324,22 +324,6 @@ async function generatePalettePreview(
 ): Promise<{ url: string; tokens: number }> {
   console.log('[Designer] Generating palette preview image...');
   
-  // Create HTML/CSS for the palette preview
-  const html = `
-    <div style="width: 800px; height: 600px; padding: 40px; background: #f9fafb; font-family: system-ui, -apple-system, sans-serif;">
-      <h2 style="margin: 0 0 30px 0; color: #1f2937; font-size: 24px;">Color Palette Preview</h2>
-      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;">
-        ${palette.colors.map(color => `
-          <div style="background: white; border-radius: 8px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-            <div style="width: 100%; height: 80px; background: ${color.hex}; border-radius: 4px; margin-bottom: 12px;"></div>
-            <div style="font-size: 14px; color: #374151; font-weight: 500;">${color.name}</div>
-            <div style="font-size: 12px; color: #6b7280; margin-top: 4px;">${color.hex}</div>
-            <div style="font-size: 11px; color: #9ca3af; margin-top: 2px;">${color.usage}</div>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-  `;
 
   // Use GPT-4o vision to generate the image
   const imagePrompt = `Create a professional color palette preview image showing these colors in a grid layout:
@@ -369,7 +353,7 @@ Make it clean, modern, and suitable for a portfolio website preview.`;
 
   // Upload to Supabase storage
   const fileName = `${jobId}-palette-preview.png`;
-  const { data: uploadData, error: uploadError } = await supabase.storage
+  const { error: uploadError } = await supabase.storage
     .from('palette-previews')
     .upload(fileName, buffer, {
       contentType: 'image/png',
@@ -419,9 +403,7 @@ export async function designerNode(state: State): Promise<Partial<State>> {
     if (!contrastReport.overallCompliant) {
       console.log('[Designer] Contrast validation failed, auto-adjusting colors...');
       
-      // Create a map for quick color lookup
-      const colorMap = new Map(palette.colors.map(c => [c.name, c]));
-      const usageMap = new Map(palette.colors.map(c => [c.usage.toLowerCase().replace(/\s+/g, '-'), c]));
+      // Note: colorMap and usageMap might be needed if we extend the auto-adjustment logic
       
       // Auto-adjust failing color pairs
       contrastReport.pairs.filter(p => !p.wcagAA).forEach(pair => {
@@ -441,7 +423,7 @@ export async function designerNode(state: State): Promise<Partial<State>> {
           });
         } else {
           // If foreground adjustment didn't work, try adjusting background
-          const adjustedBg = adjustColorForContrast(pair.background, pair.foreground, 4.5, 'background');
+          const adjustedBg = adjustColorForContrast(pair.background, pair.foreground, 4.5);
           
           if (adjustedBg !== pair.background) {
             palette.colors.forEach(color => {
@@ -485,7 +467,7 @@ Please suggest minor tweaks to fix the remaining contrast issues while maintaini
           }
         );
 
-        const revisedContent = response.data.choices[0].message?.content || '';
+        const revisedContent = response.data.choices[0]?.message?.content || '';
         const revisedPaletteData = JSON.parse(revisedContent);
         
         // Apply only the specific color changes suggested

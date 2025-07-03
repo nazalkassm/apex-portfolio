@@ -4,11 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import axios from 'axios';
 import { MemoryService } from '@apex-portfolio/shared';
 
-// Initialize Supabase client
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_KEY!
-);
+// Supabase client will be initialized in route handlers
 
 // Input validation schema
 const wizardInputSchema = z.object({
@@ -17,9 +13,6 @@ const wizardInputSchema = z.object({
   bio_length: z.enum(['short', 'medium', 'long']),
   style_adjectives: z.array(z.string()).min(1).max(10)
 });
-
-// Type for the wizard input
-type WizardInput = z.infer<typeof wizardInputSchema>;
 
 // Type for the GPT response
 interface GPTResponse {
@@ -92,7 +85,7 @@ async function callGPT4o(prompt: string, systemPrompt: string): Promise<GPTRespo
 }
 
 // Function to get the active prompt from Supabase
-async function getActivePrompt(promptName: string) {
+async function getActivePrompt(promptName: string, supabase: any) {
   const { data, error } = await supabase
     .from('prompts')
     .select('*')
@@ -122,6 +115,18 @@ function interpolatePrompt(template: string, variables: Record<string, any>): st
 
 export async function POST(request: NextRequest) {
   try {
+    // Initialize Supabase client
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!supabaseUrl || !supabaseKey) {
+      return NextResponse.json(
+        { error: 'Server configuration error' },
+        { status: 500 }
+      );
+    }
+
+    const supabase = createClient(supabaseUrl, supabaseKey);
     // Parse and validate input
     const body = await request.json();
     const validatedInput = wizardInputSchema.parse(body);
@@ -130,7 +135,7 @@ export async function POST(request: NextRequest) {
     const jobId = crypto.randomUUID();
 
     // Get the active prompt template
-    const promptData = await getActivePrompt('portfolio_wizard');
+    const promptData = await getActivePrompt('portfolio_wizard', supabase);
 
     // Interpolate the prompt with user inputs
     const interpolatedPrompt = interpolatePrompt(promptData.content, {
@@ -168,10 +173,15 @@ export async function POST(request: NextRequest) {
 
     // Save user embedding for personalization
     try {
+      const openRouterKey = process.env.OPENROUTER_API_KEY;
+      if (!openRouterKey) {
+        throw new Error('OpenRouter API key not configured');
+      }
+      
       const memoryService = new MemoryService(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.SUPABASE_SERVICE_KEY!,
-        process.env.OPENROUTER_API_KEY!
+        supabaseUrl,
+        supabaseKey,
+        openRouterKey
       );
 
       await memoryService.saveUserEmbedding(jobId, {
@@ -230,6 +240,18 @@ export async function POST(request: NextRequest) {
 // GET endpoint to retrieve wizard results by job_id
 export async function GET(request: NextRequest) {
   try {
+    // Initialize Supabase client
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!supabaseUrl || !supabaseKey) {
+      return NextResponse.json(
+        { error: 'Server configuration error' },
+        { status: 500 }
+      );
+    }
+
+    const supabase = createClient(supabaseUrl, supabaseKey);
     const { searchParams } = new URL(request.url);
     const jobId = searchParams.get('job_id');
 

@@ -49,7 +49,7 @@ async function wizardNode(state: typeof GraphState.State) {
     };
   } catch (error) {
     return {
-      error: error.message,
+      error: error instanceof Error ? error.message : 'Unknown error',
     };
   }
 }

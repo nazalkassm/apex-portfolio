@@ -276,8 +276,7 @@ export class PersonalizationMemory {
       
       // If no similar profiles, return own profile data
       if (similarProfiles.length === 0) {
-        return {
-          own_profile: ownProfile || undefined,
+        const result: any = {
           similar_profiles: [],
           aggregated_tone: {
             style_adjectives: ownProfile?.style_adjectives || [],
@@ -285,6 +284,8 @@ export class PersonalizationMemory {
             confidence: ownProfile ? 1.0 : 0.0
           }
         };
+        if (ownProfile) result.own_profile = ownProfile;
+        return result;
       }
 
       // Aggregate style adjectives (weighted by similarity)
@@ -348,7 +349,7 @@ export class PersonalizationMemory {
       // Select most common value for each tone characteristic
       for (const [key, valueMap] of toneFrequency.entries()) {
         const sortedValues = Array.from(valueMap.entries()).sort((a, b) => b[1] - a[1]);
-        if (sortedValues.length > 0) {
+        if (sortedValues.length > 0 && sortedValues[0]) {
           toneAggregation[key] = sortedValues[0][0];
         }
       }
@@ -357,8 +358,7 @@ export class PersonalizationMemory {
       const avgSimilarity = similarProfiles.reduce((sum, p) => sum + p.similarity_score, 0) / similarProfiles.length;
       const confidence = Math.min(1.0, (similarProfiles.length / 5) * avgSimilarity);
 
-      return {
-        own_profile: ownProfile || undefined,
+      const result: any = {
         similar_profiles: similarProfiles,
         aggregated_tone: {
           style_adjectives: sortedStyles,
@@ -366,6 +366,8 @@ export class PersonalizationMemory {
           confidence
         }
       };
+      if (ownProfile) result.own_profile = ownProfile;
+      return result;
     } catch (error) {
       console.error('Error in getTonePreferencesForEmail:', error);
       throw error;

@@ -2,18 +2,31 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { recordMetric } from '../../../lib/datadog';
 
-export async function GET(request: NextRequest) {
+// Force dynamic rendering for this route
+export const dynamic = 'force-dynamic';
+
+export async function GET(_request: NextRequest) {
   const startTime = Date.now();
   const checks: Record<string, { status: 'healthy' | 'unhealthy'; message?: string }> = {};
 
   // Check Supabase connection
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_KEY!
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+    
+    if (!supabaseUrl || !supabaseKey) {
+      throw new Error('Supabase configuration missing');
+    }
+    
+    const supabase = createClient(supabaseUrl, supabaseKey);
+    
+    // Add timeout for database check
+    const dbCheckPromise = supabase.from('jobs').select('count').limit(1);
+    const timeoutPromise = new Promise((_, reject) => 
+      setTimeout(() => reject(new Error('Database check timeout')), 5000)
     );
     
-    const { error } = await supabase.from('jobs').select('count').limit(1);
+    const { error } = await Promise.race([dbCheckPromise, timeoutPromise]) as any;
     
     if (error) throw error;
     

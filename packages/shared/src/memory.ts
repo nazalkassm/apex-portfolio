@@ -1,11 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import axios from 'axios';
 
-interface UserEmbedding {
-  user_id: string;
-  embedding: number[];
-  updated_at: string;
-}
 
 interface SimilarUser {
   user_id: string;

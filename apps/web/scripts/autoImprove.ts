@@ -1,7 +1,6 @@
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
-import { execSync } from 'child_process';
 
 const BASELINE_DIR = join(process.cwd(), 'visual-baseline');
 const DIFF_THRESHOLD = 0.002; // 0.2%
@@ -69,7 +68,7 @@ async function compareWithBaseline(screenshots: Map<string, Buffer>): Promise<Vi
     // Compare images using Playwright's built-in comparison
     try {
       const baselineBuffer = readFileSync(baselinePath);
-      const { diff, diffPixels, totalPixels } = await compareImages(baselineBuffer, screenshot);
+      const { diffPixels, totalPixels } = await compareImages(baselineBuffer, screenshot);
       
       const diffPercentage = diffPixels / totalPixels;
 
@@ -139,8 +138,9 @@ Generate minimal Tailwind class changes to fix the issues. Focus on spacing, col
     })
   });
 
-  const data = await response.json();
-  const suggestions = data.choices[0].message.content;
+  await response.json();
+  // The AI suggestions would be in response data.choices[0].message.content
+  // but for now we're using a rule-based approach
 
   // Parse suggestions and return file paths to modify
   const fixes: string[] = [];

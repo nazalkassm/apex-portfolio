@@ -26,7 +26,9 @@ export function LanguageSwitcher() {
   const [isPending, startTransition] = useTransition();
   const [isOpen, setIsOpen] = useState(false);
 
-  const currentLanguage = LANGUAGES.find(lang => lang.code === locale) || LANGUAGES[0];
+  const currentLanguage = LANGUAGES.find(lang => lang.code === locale) ?? LANGUAGES[0];
+  // TypeScript assertion - currentLanguage will always have a value due to the fallback
+  if (!currentLanguage) return null;
 
   const handleLanguageChange = (newLocale: string) => {
     startTransition(() => {

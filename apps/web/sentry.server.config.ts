@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/nextjs';
 
 Sentry.init({
-  dsn: process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN,
+  dsn: process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN || '',
 
   // Adjust this value in production, or use tracesSampler for greater control
   tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
@@ -17,21 +17,21 @@ Sentry.init({
   ],
 
   // Filter transactions
-  beforeTransaction(transaction) {
+  beforeSendTransaction(transaction, _hint) {
     // Don't send health check transactions
-    if (transaction.name === 'GET /api/health') {
+    if (transaction.transaction === 'GET /api/health') {
       return null;
     }
     
     return transaction;
   },
 
-  beforeSend(event, hint) {
+  beforeSend(event, _hint) {
     // Filter out sensitive data
     if (event.request?.data) {
       // Remove any potential API keys or secrets
-      const data = event.request.data;
-      if (typeof data === 'object') {
+      const data = event.request.data as Record<string, any>;
+      if (typeof data === 'object' && data !== null) {
         const sensitiveKeys = ['password', 'token', 'apiKey', 'secret', 'authorization'];
         sensitiveKeys.forEach(key => {
           if (key in data) {
