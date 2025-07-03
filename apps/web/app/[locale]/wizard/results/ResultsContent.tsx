@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useParams } from 'next/navigation';
 import Link from 'next/link';
 
 export default function ResultsContent() {
   const searchParams = useSearchParams();
+  const params = useParams();
+  const locale = params.locale as string;
   const jobId = searchParams.get('job_id');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -57,7 +59,7 @@ export default function ResultsContent() {
             <strong className="font-bold">Error: </strong>
             <span className="block sm:inline">{error}</span>
           </div>
-          <Link href="/wizard" className="mt-4 inline-block text-indigo-600 hover:text-indigo-800">
+          <Link href={`/${locale}/wizard`} className="mt-4 inline-block text-indigo-600 hover:text-indigo-800">
             Try again
           </Link>
         </div>
@@ -70,7 +72,7 @@ export default function ResultsContent() {
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
           <p className="text-gray-600">No portfolio data found</p>
-          <Link href="/wizard" className="mt-4 inline-block text-indigo-600 hover:text-indigo-800">
+          <Link href={`/${locale}/wizard`} className="mt-4 inline-block text-indigo-600 hover:text-indigo-800">
             Start over
           </Link>
         </div>
@@ -144,13 +146,13 @@ export default function ResultsContent() {
             <div className="pt-6 border-t border-gray-200">
               <div className="flex flex-col sm:flex-row gap-4">
                 <Link
-                  href={`/portfolio/${jobId}`}
+                  href={`/${locale}/portfolio/${jobId}`}
                   className="flex-1 text-center bg-indigo-600 text-white py-3 px-4 rounded-md hover:bg-indigo-700 transition duration-150"
                 >
                   View Portfolio
                 </Link>
                 <Link
-                  href="/dashboard"
+                  href={`/${locale}/dashboard`}
                   className="flex-1 text-center bg-gray-200 text-gray-800 py-3 px-4 rounded-md hover:bg-gray-300 transition duration-150"
                 >
                   Go to Dashboard

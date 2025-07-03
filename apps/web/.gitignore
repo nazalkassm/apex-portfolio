@@ -1,3 +1,4 @@
 # SQLite database files
 data/
 *.db
+.vercel
