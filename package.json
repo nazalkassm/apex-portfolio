@@ -43,5 +43,10 @@
     "*.{json,css,md,yml,yaml}": [
       "prettier --write"
     ]
+  },
+  "pnpm": {
+    "overrides": {
+      "canvas": "npm:noop-package@1.0.0"
+    }
   }
 }
