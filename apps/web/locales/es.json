@@ -1,0 +1,111 @@
+{
+  "common": {
+    "language": "Idioma",
+    "home": "Inicio",
+    "about": "Acerca de",
+    "portfolio": "Portafolio",
+    "contact": "Contacto",
+    "services": "Servicios",
+    "experience": "Experiencia",
+    "skills": "Habilidades",
+    "testimonials": "Testimonios",
+    "loading": "Cargando...",
+    "error": "Error",
+    "viewMore": "Ver Más",
+    "getStarted": "Comenzar",
+    "learnMore": "Aprender Más"
+  },
+  "landing": {
+    "hero": {
+      "title": "Crea Tu Portafolio Profesional en Minutos",
+      "subtitle": "Generación de portafolios impulsada por IA que muestra tu historia única",
+      "cta": "Comenzar Ahora"
+    },
+    "features": {
+      "title": "Por Qué Elegir Nuestra Plataforma",
+      "ai": {
+        "title": "Contenido con IA",
+        "description": "Deja que nuestra IA cree textos convincentes que capturen tu esencia profesional"
+      },
+      "design": {
+        "title": "Diseños Hermosos",
+        "description": "Plantillas impresionantes y adaptables que se ven geniales en cualquier dispositivo"
+      },
+      "fast": {
+        "title": "Súper Rápido",
+        "description": "Genera tu portafolio completo en menos de 5 minutos"
+      }
+    }
+  },
+  "wizard": {
+    "title": "Construyamos Tu Portafolio",
+    "step1": {
+      "label": "Información Básica",
+      "name": "Tu Nombre",
+      "namePlaceholder": "Juan Pérez",
+      "headline": "Título Profesional",
+      "headlinePlaceholder": "Desarrollador Full Stack | Solucionador Creativo"
+    },
+    "step2": {
+      "label": "Detalles Profesionales",
+      "bioLength": "Longitud de Biografía",
+      "industry": "Industria",
+      "industryPlaceholder": "Selecciona tu industria",
+      "experience": "Años de Experiencia"
+    },
+    "step3": {
+      "label": "Preferencias de Estilo",
+      "selectStyle": "Selecciona Tu Estilo",
+      "modern": "Moderno",
+      "professional": "Profesional",
+      "creative": "Creativo",
+      "minimalist": "Minimalista",
+      "bold": "Atrevido",
+      "elegant": "Elegante"
+    },
+    "submit": "Generar Portafolio",
+    "processing": "Creando tu portafolio..."
+  },
+  "templates": {
+    "title": "Plantillas de Portafolio",
+    "filters": {
+      "all": "Todas las Plantillas",
+      "free": "Gratis",
+      "premium": "Premium"
+    },
+    "card": {
+      "free": "Gratis",
+      "premium": "Premium",
+      "preview": "Vista Previa",
+      "purchase": "Comprar",
+      "useTemplate": "Usar Plantilla"
+    },
+    "purchase": {
+      "emailPrompt": "Ingresa tu correo electrónico para comprar:"
+    }
+  },
+  "analytics": {
+    "title": "Panel de Análisis",
+    "dateRange": {
+      "24h": "Últimas 24 horas",
+      "7d": "Últimos 7 días",
+      "30d": "Últimos 30 días",
+      "90d": "Últimos 90 días"
+    },
+    "metrics": {
+      "pageViews": "Vistas de Página",
+      "uniqueVisitors": "Visitantes Únicos",
+      "mrr": "Ingresos Recurrentes Mensuales",
+      "avgLatency": "Latencia Promedio"
+    },
+    "charts": {
+      "topPages": "Páginas Principales",
+      "deviceBreakdown": "Desglose por Dispositivo",
+      "modelCosts": "Costos del Modelo IA"
+    }
+  },
+  "seo": {
+    "defaultTitle": "Apex Portfolio - Portafolios Profesionales con IA",
+    "defaultDescription": "Crea portafolios profesionales impresionantes en minutos con generación de contenido impulsada por IA"
+  }
+}

@@ -14,7 +14,7 @@ interface PortfolioPageProps {
 export async function generateMetadata({ params }: PortfolioPageProps): Promise<Metadata> {
   const supabase = createClient();
   
-  // Fetch portfolio data
+  // Fetch portfolio data including OG metadata
   const { data: job } = await supabase
     .from('wizard_jobs')
     .select(`
@@ -32,31 +32,56 @@ export async function generateMetadata({ params }: PortfolioPageProps): Promise<
     };
   }
 
+  // Fetch OG metadata from copywriter_outputs table
+  const { data: ogData } = await supabase
+    .from('copywriter_outputs')
+    .select('og_title, og_description, og_image_prompt')
+    .eq('job_id', params.jobId)
+    .not('og_title', 'is', null)
+    .limit(1)
+    .single();
+
   const { wizard_inputs, strategist_outputs, copywriter_outputs } = job;
   const name = wizard_inputs.name;
   const headline = wizard_inputs.headline;
   const keywords = strategist_outputs.seo_keywords || [];
   
-  // Extract bio from copywriter output
+  // Use OG data if available, otherwise fall back to generated values
+  const ogTitle = ogData?.og_title || `${name} - ${headline}`;
+  const ogDescription = ogData?.og_description || headline;
+  
+  // Extract bio from copywriter output for standard description
   const aboutSection = copywriter_outputs?.section_copy?.find(
     (section: any) => section.section === 'About'
   );
   const description = aboutSection?.content?.substring(0, 160) || headline;
 
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || '';
+  const ogImageUrl = `${baseUrl}/og/${params.jobId}.jpg`;
+
   return {
-    title: `${name} - ${headline}`,
+    title: ogTitle,
     description,
     keywords: keywords.join(', '),
     openGraph: {
-      title: `${name} - ${headline}`,
-      description,
+      title: ogTitle,
+      description: ogDescription,
       type: 'profile',
-      url: `${process.env.NEXT_PUBLIC_APP_URL}/portfolio/${params.jobId}`,
+      url: `${baseUrl}/portfolio/${params.jobId}`,
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          alt: ogTitle,
+        },
+      ],
     },
     twitter: {
       card: 'summary_large_image',
-      title: `${name} - ${headline}`,
-      description,
+      title: ogTitle,
+      description: ogDescription,
+      images: [ogImageUrl],
     },
   };
 }

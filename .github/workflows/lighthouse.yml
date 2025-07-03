@@ -78,21 +78,32 @@ jobs:
             echo "|--------|-------|--------|" >> lighthouse-comment.md
             
             # Performance
-            if [ "$PERF_SCORE" -ge 90 ]; then
+            if [ "$PERF_SCORE" -ge 95 ]; then
               echo "| 🎯 Performance | $PERF_SCORE/100 | ✅ Pass |" >> lighthouse-comment.md
             else
-              echo "| 🎯 Performance | $PERF_SCORE/100 | ❌ Fail (min: 90) |" >> lighthouse-comment.md
+              echo "| 🎯 Performance | $PERF_SCORE/100 | ❌ Fail (min: 95) |" >> lighthouse-comment.md
             fi
             
             # Best Practices
-            if [ "$BEST_PRACTICES_SCORE" -ge 90 ]; then
+            if [ "$BEST_PRACTICES_SCORE" -ge 95 ]; then
               echo "| 📋 Best Practices | $BEST_PRACTICES_SCORE/100 | ✅ Pass |" >> lighthouse-comment.md
             else
-              echo "| 📋 Best Practices | $BEST_PRACTICES_SCORE/100 | ❌ Fail (min: 90) |" >> lighthouse-comment.md
+              echo "| 📋 Best Practices | $BEST_PRACTICES_SCORE/100 | ❌ Fail (min: 95) |" >> lighthouse-comment.md
             fi
             
-            echo "| ♿ Accessibility | $ACCESSIBILITY_SCORE/100 | ⚠️ Warning (min: 90) |" >> lighthouse-comment.md
-            echo "| 🔍 SEO | $SEO_SCORE/100 | ⚠️ Warning (min: 90) |" >> lighthouse-comment.md
+            # Accessibility
+            if [ "$ACCESSIBILITY_SCORE" -ge 95 ]; then
+              echo "| ♿ Accessibility | $ACCESSIBILITY_SCORE/100 | ✅ Pass |" >> lighthouse-comment.md
+            else
+              echo "| ♿ Accessibility | $ACCESSIBILITY_SCORE/100 | ❌ Fail (min: 95) |" >> lighthouse-comment.md
+            fi
+            
+            # SEO
+            if [ "$SEO_SCORE" -ge 95 ]; then
+              echo "| 🔍 SEO | $SEO_SCORE/100 | ✅ Pass |" >> lighthouse-comment.md
+            else
+              echo "| 🔍 SEO | $SEO_SCORE/100 | ❌ Fail (min: 95) |" >> lighthouse-comment.md
+            fi
             
             # Add performance metrics
             echo "" >> lighthouse-comment.md
@@ -107,10 +118,10 @@ jobs:
             CLS=$(jq -r '.[0].summary."cumulative-layout-shift"' .lighthouseci/manifest.json)
             TBT=$(jq -r '.[0].summary."total-blocking-time"' .lighthouseci/manifest.json)
             
-            echo "| First Contentful Paint | ${FCP}ms | ≤ 1800ms |" >> lighthouse-comment.md
-            echo "| Largest Contentful Paint | ${LCP}ms | ≤ 2500ms |" >> lighthouse-comment.md
-            echo "| Cumulative Layout Shift | $CLS | ≤ 0.1 |" >> lighthouse-comment.md
-            echo "| Total Blocking Time | ${TBT}ms | ≤ 200ms |" >> lighthouse-comment.md
+            echo "| First Contentful Paint | ${FCP}ms | ≤ 1500ms |" >> lighthouse-comment.md
+            echo "| Largest Contentful Paint | ${LCP}ms | ≤ 2000ms |" >> lighthouse-comment.md
+            echo "| Cumulative Layout Shift | $CLS | ≤ 0.05 |" >> lighthouse-comment.md
+            echo "| Total Blocking Time | ${TBT}ms | ≤ 150ms |" >> lighthouse-comment.md
             
             # Add bundle sizes
             echo "" >> lighthouse-comment.md
@@ -120,9 +131,9 @@ jobs:
             echo "|----------|------|--------|" >> lighthouse-comment.md
             
             # Note: These would need to be extracted from the detailed results
-            echo "| JavaScript | Check report | ≤ 250 KB |" >> lighthouse-comment.md
-            echo "| CSS | Check report | ≤ 100 KB |" >> lighthouse-comment.md
-            echo "| Images | Check report | ≤ 500 KB |" >> lighthouse-comment.md
+            echo "| JavaScript | Check report | ≤ 200 KB |" >> lighthouse-comment.md
+            echo "| CSS | Check report | ≤ 80 KB |" >> lighthouse-comment.md
+            echo "| Images | Check report | ≤ 400 KB |" >> lighthouse-comment.md
             
             # Add links to full reports
             echo "" >> lighthouse-comment.md
@@ -137,6 +148,55 @@ jobs:
             fi
           else
             echo "❌ Failed to generate Lighthouse report" >> lighthouse-comment.md
+          fi
+          
+          # Add remediation tips if any scores are below threshold
+          if [ "$PERF_SCORE" -lt 95 ] || [ "$BEST_PRACTICES_SCORE" -lt 95 ] || [ "$ACCESSIBILITY_SCORE" -lt 95 ] || [ "$SEO_SCORE" -lt 95 ]; then
+            echo "" >> lighthouse-comment.md
+            echo "## 🔧 Remediation Tips" >> lighthouse-comment.md
+            echo "" >> lighthouse-comment.md
+            
+            if [ "$PERF_SCORE" -lt 95 ]; then
+              echo "### 🎯 Performance Improvements" >> lighthouse-comment.md
+              echo "- **Reduce JavaScript bundle size**: Use code splitting and lazy loading (target: ≤ 200 KB)" >> lighthouse-comment.md
+              echo "- **Optimize images**: Use WebP format and proper sizing" >> lighthouse-comment.md
+              echo "- **Minimize main thread work**: Defer non-critical JavaScript" >> lighthouse-comment.md
+              echo "- **Reduce render-blocking resources**: Inline critical CSS, defer non-critical styles" >> lighthouse-comment.md
+              echo "" >> lighthouse-comment.md
+            fi
+            
+            if [ "$ACCESSIBILITY_SCORE" -lt 95 ]; then
+              echo "### ♿ Accessibility Improvements" >> lighthouse-comment.md
+              echo "- **Color contrast**: Ensure WCAG AAA compliance (7:1 for normal text, 4.5:1 for large text)" >> lighthouse-comment.md
+              echo "- **ARIA labels**: Add proper labels to all interactive elements" >> lighthouse-comment.md
+              echo "- **Keyboard navigation**: Ensure all features are keyboard accessible" >> lighthouse-comment.md
+              echo "- **Screen reader support**: Test with NVDA/JAWS and fix any issues" >> lighthouse-comment.md
+              echo "- **Focus indicators**: Ensure visible focus states for all interactive elements" >> lighthouse-comment.md
+              echo "" >> lighthouse-comment.md
+            fi
+            
+            if [ "$BEST_PRACTICES_SCORE" -lt 95 ]; then
+              echo "### 📋 Best Practices Improvements" >> lighthouse-comment.md
+              echo "- **HTTPS**: Ensure all resources are served over HTTPS" >> lighthouse-comment.md
+              echo "- **Console errors**: Fix any JavaScript errors in the console" >> lighthouse-comment.md
+              echo "- **Image aspect ratios**: Set explicit width and height on images" >> lighthouse-comment.md
+              echo "- **Deprecated APIs**: Remove usage of deprecated browser APIs" >> lighthouse-comment.md
+              echo "" >> lighthouse-comment.md
+            fi
+            
+            if [ "$SEO_SCORE" -lt 95 ]; then
+              echo "### 🔍 SEO Improvements" >> lighthouse-comment.md
+              echo "- **Meta descriptions**: Add unique descriptions for each page" >> lighthouse-comment.md
+              echo "- **Structured data**: Implement schema.org markup" >> lighthouse-comment.md
+              echo "- **Mobile viewport**: Ensure proper viewport configuration" >> lighthouse-comment.md
+              echo "- **Crawlable links**: Ensure all links have descriptive text" >> lighthouse-comment.md
+              echo "" >> lighthouse-comment.md
+            fi
+            
+            echo "### 📚 Resources" >> lighthouse-comment.md
+            echo "- [Web.dev Performance Guide](https://web.dev/performance/)" >> lighthouse-comment.md
+            echo "- [WCAG AAA Compliance Guide](https://www.w3.org/WAI/WCAG2AAA-Conformance)" >> lighthouse-comment.md
+            echo "- [Chrome DevTools Performance Profiling](https://developer.chrome.com/docs/devtools/performance/)" >> lighthouse-comment.md
           fi
           
           # Set output

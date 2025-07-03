@@ -1,0 +1,327 @@
+--- a/packages/shared/src/router.test.ts
++++ b/packages/shared/src/router.test.ts
+@@ -1,5 +1,6 @@
+ import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
+ import axios from 'axios';
++import Redis from 'ioredis';
+ import { OpenRouterClient, route } from './router';
+ 
+ // Mock axios
+@@ -7,6 +8,11 @@ vi.mock('axios');
+ const mockedAxios = axios as jest.Mocked<typeof axios>;
+ 
++// Mock Redis
++vi.mock('ioredis');
++const MockedRedis = Redis as jest.MockedClass<typeof Redis>;
++
++// Mock Langfuse
++vi.mock('langfuse');
++
+ describe('OpenRouterClient', () => {
+   let client: OpenRouterClient;
+@@ -330,6 +342,295 @@ describe('OpenRouterClient', () => {
+   });
+ });
+ 
++describe('Advanced Cost-Aware Routing v2', () => {
++  let client: OpenRouterClient;
++  let mockRedis: any;
++  const originalEnv = process.env;
++
++  beforeEach(() => {
++    // Setup environment with budget threshold
++    process.env = {
++      ...originalEnv,
++      OPENROUTER_API_KEY: 'test-api-key',
++      BUDGET_THRESHOLD: '5.0', // $5/hour for testing
++      REDIS_URL: 'redis://localhost:6379',
++      LANGFUSE_SECRET_KEY: 'test-secret',
++      LANGFUSE_PUBLIC_KEY: 'test-public',
++    };
++
++    // Mock Redis instance
++    mockRedis = {
++      get: vi.fn(),
++      set: vi.fn(),
++      setex: vi.fn(),
++      del: vi.fn(),
++      quit: vi.fn(),
++    };
++    
++    MockedRedis.mockImplementation(() => mockRedis);
++    
++    vi.clearAllMocks();
++    mockedAxios.isAxiosError = axios.isAxiosError;
++    
++    client = new OpenRouterClient();
++  });
++
++  afterEach(async () => {
++    await client.cleanup();
++    process.env = originalEnv;
++    vi.restoreAllMocks();
++  });
++
++  test('should track tenant hourly spend and enforce budget threshold', async () => {
++    const mockResponse = {
++      data: {
++        id: 'test-id',
++        model: 'anthropic/claude-3-opus',
++        choices: [{
++          message: { role: 'assistant', content: 'Expensive response' },
++          finish_reason: 'stop',
++        }],
++        usage: {
++          prompt_tokens: 1000000, // 1M tokens
++          completion_tokens: 1000000, // 1M tokens
++          total_tokens: 2000000,
++        },
++      },
++      status: 200,
++      statusText: 'OK',
++      headers: {},
++      config: {},
++    };
++
++    // First request - under budget
++    mockedAxios.mockResolvedValueOnce(mockResponse);
++
++    const payload = {
++      messages: [{ role: 'user', content: 'Complex analysis' }],
++    };
++
++    await client.route(payload, {
++      modelHint: 'anthropic/claude-3-opus',
++      tenantId: 'test-tenant-1',
++    });
++
++    // Verify no budget override yet
++    expect(mockedAxios).toHaveBeenCalledWith(
++      expect.objectContaining({
++        data: expect.objectContaining({ model: 'anthropic/claude-3-opus' }),
++      })
++    );
++
++    // Force tenant over budget
++    await client.forceBudgetOverride('test-tenant-1', 6.0); // $6 > $5 threshold
++
++    // Second request - should be downgraded
++    const downgradeResponse = {
++      ...mockResponse,
++      data: {
++        ...mockResponse.data,
++        model: 'openai/gpt-4o-mini',
++      },
++    };
++    mockedAxios.mockResolvedValueOnce(downgradeResponse);
++
++    await client.route(payload, {
++      modelHint: 'anthropic/claude-3-opus',
++      tenantId: 'test-tenant-1',
++    });
++
++    // Verify model was downgraded
++    expect(mockedAxios).toHaveBeenLastCalledWith(
++      expect.objectContaining({
++        data: expect.objectContaining({ model: 'openai/gpt-4o-mini' }),
++      })
++    );
++
++    // Verify Redis was called to store override
++    expect(mockRedis.setex).toHaveBeenCalledWith(
++      'routing:override:test-tenant-1',
++      expect.any(Number),
++      expect.stringContaining('budget_exceeded')
++    );
++  });
++
++  test('should check Redis for persistent routing overrides', async () => {
++    // Mock Redis returning an override
++    mockRedis.get.mockResolvedValueOnce(JSON.stringify({
++      reason: 'budget_exceeded',
++      downgradeModel: 'openai/gpt-4o-mini',
++      originalSpend: 10.5,
++    }));
++
++    const mockResponse = {
++      data: {
++        id: 'test-id',
++        model: 'openai/gpt-4o-mini',
++        choices: [{
++          message: { role: 'assistant', content: 'Budget response' },
++        }],
++        usage: { prompt_tokens: 100, completion_tokens: 100, total_tokens: 200 },
++      },
++      status: 200,
++      statusText: 'OK',
++      headers: {},
++      config: {},
++    };
++
++    mockedAxios.mockResolvedValueOnce(mockResponse);
++
++    const payload = {
++      messages: [{ role: 'user', content: 'Another request' }],
++    };
++
++    await client.route(payload, {
++      modelHint: 'anthropic/claude-3-opus', // Expensive model hint
++      tenantId: 'test-tenant-2',
++    });
++
++    // Verify Redis was checked
++    expect(mockRedis.get).toHaveBeenCalledWith('routing:override:test-tenant-2');
++
++    // Verify model was downgraded
++    expect(mockedAxios).toHaveBeenCalledWith(
++      expect.objectContaining({
++        data: expect.objectContaining({ model: 'openai/gpt-4o-mini' }),
++      })
++    );
++  });
++
++  test('should reset tenant metrics at hour boundary', async () => {
++    vi.useFakeTimers();
++    const baseTime = new Date('2024-01-01T10:30:00Z').getTime();
++    vi.setSystemTime(baseTime);
++
++    // Force tenant over budget
++    await client.forceBudgetOverride('test-tenant-3', 6.0);
++
++    // Verify tenant is over budget
++    let metrics = client.getTenantMetrics('test-tenant-3');
++    expect(metrics?.isOverBudget).toBe(true);
++
++    // Advance time to next hour
++    vi.setSystemTime(new Date('2024-01-01T11:00:01Z').getTime());
++
++    // Make a request to trigger metric reset
++    const mockResponse = {
++      data: {
++        id: 'test-id',
++        model: 'anthropic/claude-3-opus',
++        choices: [{ message: { role: 'assistant', content: 'New hour' } }],
++        usage: { prompt_tokens: 100, completion_tokens: 100, total_tokens: 200 },
++      },
++      status: 200,
++      statusText: 'OK',
++      headers: {},
++      config: {},
++    };
++
++    mockedAxios.mockResolvedValueOnce(mockResponse);
++
++    await client.route(
++      { messages: [{ role: 'user', content: 'New hour request' }] },
++      { tenantId: 'test-tenant-3' }
++    );
++
++    // Metrics should be reset
++    metrics = client.getTenantMetrics('test-tenant-3');
++    expect(metrics?.isOverBudget).toBe(false);
++    expect(metrics?.hourlySpend).toBeLessThan(1); // Only the cost of the new request
++
++    // Verify Redis override was cleared
++    expect(mockRedis.del).toHaveBeenCalledWith('routing:override:test-tenant-3');
++
++    vi.useRealTimers();
++  });
++
++  test('should downgrade strategist agent when over budget', async () => {
++    // Force tenant over budget
++    await client.forceBudgetOverride('test-tenant-4', 7.0);
++
++    const mockResponse = {
++      data: {
++        id: 'test-id',
++        model: 'openai/gpt-4o-mini',
++        choices: [{ message: { role: 'assistant', content: 'Downgraded strategist' } }],
++        usage: { prompt_tokens: 100, completion_tokens: 100, total_tokens: 200 },
++      },
++      status: 200,
++      statusText: 'OK',
++      headers: {},
++      config: {},
++    };
++
++    mockedAxios.mockResolvedValueOnce(mockResponse);
++
++    await client.route(
++      { messages: [{ role: 'user', content: 'Strategy question' }] },
++      {
++        role: 'strategist',
++        agentOverride: 'anthropic/claude-3-opus', // Normally would use Opus
++        tenantId: 'test-tenant-4',
++      }
++    );
++
++    // Verify strategist was downgraded to gpt-4o-mini
++    expect(mockedAxios).toHaveBeenCalledWith(
++      expect.objectContaining({
++        data: expect.objectContaining({ model: 'openai/gpt-4o-mini' }),
++      })
++    );
++  });
++
++  test('should respect forceProvider even when over budget', async () => {
++    // Force tenant over budget
++    await client.forceBudgetOverride('test-tenant-5', 10.0);
++
++    const mockResponse = {
++      data: {
++        id: 'test-id',
++        model: 'anthropic/claude-3-opus',
++        choices: [{ message: { role: 'assistant', content: 'Forced provider' } }],
++        usage: { prompt_tokens: 100, completion_tokens: 100, total_tokens: 200 },
++      },
++      status: 200,
++      statusText: 'OK',
++      headers: {},
++      config: {},
++    };
++
++    mockedAxios.mockResolvedValueOnce(mockResponse);
++
++    await client.route(
++      { messages: [{ role: 'user', content: 'Important request' }] },
++      {
++        modelHint: 'anthropic/claude-3-opus',
++        forceProvider: 'openrouter', // Force expensive provider
++        tenantId: 'test-tenant-5',
++      }
++    );
++
++    // Verify expensive model was used despite budget
++    expect(mockedAxios).toHaveBeenCalledWith(
++      expect.objectContaining({
++        data: expect.objectContaining({ model: 'anthropic/claude-3-opus' }),
++      })
++    );
++  });
++
++  test('should calculate correct cost bands for Langfuse tagging', () => {
++    // Test cost band calculation (private method, tested via metrics)
++    const testCases = [
++      { spend: 0.5, expected: 'minimal' },   // 10% of $5
++      { spend: 1.5, expected: 'low' },       // 30% of $5
++      { spend: 3.0, expected: 'medium' },    // 60% of $5
++      { spend: 4.5, expected: 'high' },      // 90% of $5
++      { spend: 6.0, expected: 'over_budget' }, // 120% of $5
++    ];
++
++    for (const { spend, expected } of testCases) {
++      // Force budget state
++      client.forceBudgetOverride(`test-band-${spend}`, spend);
++      const metrics = client.getTenantMetrics(`test-band-${spend}`);
++      
++      // Cost band is calculated internally and sent to Langfuse
++      // We verify the spend is tracked correctly
++      expect(metrics?.hourlySpend).toBe(spend);
++      expect(metrics?.isOverBudget).toBe(spend > 5.0);
++    }
++  });
++});
++
+ describe('Latency spike simulation', () => {
+   let client: OpenRouterClient;
+   

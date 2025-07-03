@@ -1,0 +1,111 @@
+{
+  "common": {
+    "language": "Language",
+    "home": "Home",
+    "about": "About",
+    "portfolio": "Portfolio",
+    "contact": "Contact",
+    "services": "Services",
+    "experience": "Experience",
+    "skills": "Skills",
+    "testimonials": "Testimonials",
+    "loading": "Loading...",
+    "error": "Error",
+    "viewMore": "View More",
+    "getStarted": "Get Started",
+    "learnMore": "Learn More"
+  },
+  "landing": {
+    "hero": {
+      "title": "Create Your Professional Portfolio in Minutes",
+      "subtitle": "AI-powered portfolio generation that showcases your unique story",
+      "cta": "Start Building Now"
+    },
+    "features": {
+      "title": "Why Choose Our Platform",
+      "ai": {
+        "title": "AI-Powered Content",
+        "description": "Let our AI craft compelling copy that captures your professional essence"
+      },
+      "design": {
+        "title": "Beautiful Designs",
+        "description": "Stunning, responsive templates that look great on any device"
+      },
+      "fast": {
+        "title": "Lightning Fast",
+        "description": "Generate your complete portfolio in under 5 minutes"
+      }
+    }
+  },
+  "wizard": {
+    "title": "Let's Build Your Portfolio",
+    "step1": {
+      "label": "Basic Information",
+      "name": "Your Name",
+      "namePlaceholder": "John Doe",
+      "headline": "Professional Headline",
+      "headlinePlaceholder": "Full Stack Developer | Creative Problem Solver"
+    },
+    "step2": {
+      "label": "Professional Details",
+      "bioLength": "Bio Length",
+      "industry": "Industry",
+      "industryPlaceholder": "Select your industry",
+      "experience": "Years of Experience"
+    },
+    "step3": {
+      "label": "Style Preferences",
+      "selectStyle": "Select Your Style",
+      "modern": "Modern",
+      "professional": "Professional",
+      "creative": "Creative",
+      "minimalist": "Minimalist",
+      "bold": "Bold",
+      "elegant": "Elegant"
+    },
+    "submit": "Generate Portfolio",
+    "processing": "Creating your portfolio..."
+  },
+  "templates": {
+    "title": "Portfolio Templates",
+    "filters": {
+      "all": "All Templates",
+      "free": "Free",
+      "premium": "Premium"
+    },
+    "card": {
+      "free": "Free",
+      "premium": "Premium",
+      "preview": "Preview",
+      "purchase": "Purchase",
+      "useTemplate": "Use Template"
+    },
+    "purchase": {
+      "emailPrompt": "Enter your email to purchase:"
+    }
+  },
+  "analytics": {
+    "title": "Analytics Dashboard",
+    "dateRange": {
+      "24h": "Last 24 hours",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "90d": "Last 90 days"
+    },
+    "metrics": {
+      "pageViews": "Page Views",
+      "uniqueVisitors": "Unique Visitors",
+      "mrr": "Monthly Recurring Revenue",
+      "avgLatency": "Avg Latency"
+    },
+    "charts": {
+      "topPages": "Top Pages",
+      "deviceBreakdown": "Device Breakdown",
+      "modelCosts": "AI Model Costs"
+    }
+  },
+  "seo": {
+    "defaultTitle": "Apex Portfolio - AI-Powered Professional Portfolios",
+    "defaultDescription": "Create stunning professional portfolios in minutes with AI-powered content generation"
+  }
+}

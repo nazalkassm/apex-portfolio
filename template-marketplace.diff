@@ -1,0 +1,610 @@
+diff --git a/apps/web/app/templates/page.tsx b/apps/web/app/templates/page.tsx
+new file mode 100644
+index 0000000..1234567
+--- /dev/null
++++ b/apps/web/app/templates/page.tsx
+@@ -0,0 +1,142 @@
++import { createClient } from '@supabase/supabase-js';
++import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
++import { Button } from '@/components/ui/button';
++import { Badge } from '@/components/ui/badge';
++import Link from 'next/link';
++
++const supabase = createClient(
++  process.env.NEXT_PUBLIC_SUPABASE_URL!,
++  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
++);
++
++interface Template {
++  id: string;
++  slug: string;
++  name: string;
++  description: string;
++  price: number;
++  preview_url: string;
++  category: string;
++  tags: string[];
++  features: Array<{
++    icon: string;
++    title: string;
++    description: string;
++  }>;
++  thumbnail_url?: string;
++  demo_url?: string;
++}
++
++async function getTemplates(): Promise<Template[]> {
++  const { data, error } = await supabase
++    .from('templates')
++    .select('*')
++    .eq('is_active', true)
++    .order('created_at', { ascending: false });
++
++  if (error) {
++    console.error('Error fetching templates:', error);
++    return [];
++  }
++
++  return data || [];
++}
++
++export default async function TemplatesPage() {
++  const templates = await getTemplates();
++
++  return (
++    <div className="container mx-auto px-4 py-8">
++      <div className="mb-8">
++        <h1 className="text-4xl font-bold mb-4">Template Marketplace</h1>
++        <p className="text-lg text-gray-600">
++          Production-ready templates to jumpstart your next project
++        </p>
++      </div>
++
++      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
++        {templates.map((template) => (
++          <Card key={template.id} className="flex flex-col">
++            <CardHeader>
++              {template.thumbnail_url && (
++                <img
++                  src={template.thumbnail_url}
++                  alt={template.name}
++                  className="w-full h-48 object-cover rounded-lg mb-4"
++                />
++              )}
++              <div className="flex justify-between items-start mb-2">
++                <CardTitle className="text-xl">{template.name}</CardTitle>
++                <Badge variant="secondary">{template.category}</Badge>
++              </div>
++              <CardDescription>{template.description}</CardDescription>
++            </CardHeader>
++            
++            <CardContent className="flex-grow">
++              <div className="flex flex-wrap gap-2 mb-4">
++                {template.tags.map((tag) => (
++                  <Badge key={tag} variant="outline" className="text-xs">
++                    {tag}
++                  </Badge>
++                ))}
++              </div>
++              
++              {template.features && (
++                <div className="space-y-2">
++                  {template.features.slice(0, 3).map((feature, idx) => (
++                    <div key={idx} className="flex items-start gap-2">
++                      <span className="text-lg">{feature.icon}</span>
++                      <div className="flex-1">
++                        <p className="text-sm font-medium">{feature.title}</p>
++                        <p className="text-xs text-gray-600">{feature.description}</p>
++                      </div>
++                    </div>
++                  ))}
++                </div>
++              )}
++            </CardContent>
++            
++            <CardFooter className="flex justify-between items-center">
++              <div>
++                <p className="text-2xl font-bold">${template.price}</p>
++                <p className="text-xs text-gray-600">one-time purchase</p>
++              </div>
++              <div className="flex gap-2">
++                {template.demo_url && (
++                  <Button variant="outline" size="sm" asChild>
++                    <Link href={template.demo_url} target="_blank">
++                      Demo
++                    </Link>
++                  </Button>
++                )}
++                <Button 
++                  size="sm"
++                  onClick={async () => {
++                    const response = await fetch('/api/purchase', {
++                      method: 'POST',
++                      headers: { 'Content-Type': 'application/json' },
++                      body: JSON.stringify({ templateId: template.id }),
++                    });
++                    
++                    const data = await response.json();
++                    if (data.url) {
++                      window.location.href = data.url;
++                    }
++                  }}
++                >
++                  Buy Now
++                </Button>
++              </div>
++            </CardFooter>
++          </Card>
++        ))}
++      </div>
++      
++      {templates.length === 0 && (
++        <div className="text-center py-12">
++          <p className="text-gray-600">No templates available yet.</p>
++        </div>
++      )}
++    </div>
++  );
++}
+diff --git a/apps/web/app/api/purchase/route.ts b/apps/web/app/api/purchase/route.ts
+new file mode 100644
+index 0000000..1234567
+--- /dev/null
++++ b/apps/web/app/api/purchase/route.ts
+@@ -0,0 +1,116 @@
++import { NextRequest, NextResponse } from 'next/server';
++import { createClient } from '@supabase/supabase-js';
++import { stripe } from '@/lib/stripe';
++import { getServerSession } from 'next-auth';
++import { authOptions } from '@/lib/auth';
++
++const supabase = createClient(
++  process.env.SUPABASE_URL!,
++  process.env.SUPABASE_SERVICE_ROLE_KEY!
++);
++
++export async function POST(request: NextRequest) {
++  try {
++    // Check authentication
++    const session = await getServerSession(authOptions);
++    if (!session?.user?.email) {
++      return NextResponse.json(
++        { error: 'Authentication required' },
++        { status: 401 }
++      );
++    }
++
++    const { templateId } = await request.json();
++    
++    if (!templateId) {
++      return NextResponse.json(
++        { error: 'Template ID required' },
++        { status: 400 }
++      );
++    }
++
++    // Fetch template details
++    const { data: template, error: templateError } = await supabase
++      .from('templates')
++      .select('*')
++      .eq('id', templateId)
++      .eq('is_active', true)
++      .single();
++
++    if (templateError || !template) {
++      return NextResponse.json(
++        { error: 'Template not found' },
++        { status: 404 }
++      );
++    }
++
++    // Check if user already purchased this template
++    const { data: existingPurchase } = await supabase
++      .from('template_purchases')
++      .select('id')
++      .eq('user_id', session.user.id)
++      .eq('template_id', templateId)
++      .eq('status', 'completed')
++      .single();
++
++    if (existingPurchase) {
++      return NextResponse.json(
++        { error: 'Template already purchased' },
++        { status: 400 }
++      );
++    }
++
++    // Create Stripe checkout session
++    const checkoutSession = await stripe.checkout.sessions.create({
++      payment_method_types: ['card'],
++      line_items: [
++        {
++          price_data: {
++            currency: 'usd',
++            product_data: {
++              name: template.name,
++              description: template.description,
++              images: template.thumbnail_url ? [template.thumbnail_url] : [],
++              metadata: {
++                template_id: template.id,
++                template_slug: template.slug,
++              },
++            },
++            unit_amount: Math.round(template.price * 100), // Convert to cents
++          },
++          quantity: 1,
++        },
++      ],
++      mode: 'payment',
++      success_url: `${process.env.NEXT_PUBLIC_APP_URL}/templates/success?session_id={CHECKOUT_SESSION_ID}`,
++      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/templates`,
++      customer_email: session.user.email,
++      metadata: {
++        user_id: session.user.id,
++        template_id: template.id,
++        template_slug: template.slug,
++      },
++    });
++
++    // Create purchase record with pending status
++    const { error: purchaseError } = await supabase
++      .from('template_purchases')
++      .insert({
++        user_id: session.user.id,
++        template_id: template.id,
++        stripe_session_id: checkoutSession.id,
++        amount: template.price,
++        currency: 'usd',
++        status: 'pending',
++      });
++
++    if (purchaseError) {
++      console.error('Error creating purchase record:', purchaseError);
++    }
++
++    return NextResponse.json({ url: checkoutSession.url });
++  } catch (error) {
++    console.error('Purchase API error:', error);
++    return NextResponse.json(
++      { error: 'Failed to create checkout session' },
++      { status: 500 }
++    );
++  }
++}
+diff --git a/apps/web/app/api/stripe-webhook/route.ts b/apps/web/app/api/stripe-webhook/route.ts
+new file mode 100644
+index 0000000..1234567
+--- /dev/null
++++ b/apps/web/app/api/stripe-webhook/route.ts
+@@ -0,0 +1,205 @@
++import { NextRequest, NextResponse } from 'next/server';
++import { headers } from 'next/headers';
++import { stripe } from '@/lib/stripe';
++import { createClient } from '@supabase/supabase-js';
++import { Octokit } from '@octokit/rest';
++import Stripe from 'stripe';
++
++const supabase = createClient(
++  process.env.SUPABASE_URL!,
++  process.env.SUPABASE_SERVICE_ROLE_KEY!
++);
++
++const octokit = new Octokit({
++  auth: process.env.GITHUB_TOKEN,
++});
++
++export async function POST(request: NextRequest) {
++  const body = await request.text();
++  const signature = headers().get('stripe-signature')!;
++  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET!;
++
++  let event: Stripe.Event;
++
++  try {
++    event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
++  } catch (error) {
++    console.error('Webhook signature verification failed:', error);
++    return NextResponse.json(
++      { error: 'Invalid signature' },
++      { status: 400 }
++    );
++  }
++
++  if (event.type === 'checkout.session.completed') {
++    const session = event.data.object as Stripe.Checkout.Session;
++    
++    try {
++      // Get purchase record
++      const { data: purchase, error: purchaseError } = await supabase
++        .from('template_purchases')
++        .select('*, templates(*)')
++        .eq('stripe_session_id', session.id)
++        .single();
++
++      if (purchaseError || !purchase) {
++        console.error('Purchase not found:', purchaseError);
++        return NextResponse.json(
++          { error: 'Purchase not found' },
++          { status: 404 }
++        );
++      }
++
++      // Update purchase status
++      await supabase
++        .from('template_purchases')
++        .update({
++          status: 'processing',
++          stripe_payment_intent: session.payment_intent as string,
++        })
++        .eq('id', purchase.id);
++
++      // Get user details
++      const { data: user } = await supabase
++        .from('auth.users')
++        .select('email, raw_user_meta_data')
++        .eq('id', purchase.user_id)
++        .single();
++
++      const template = purchase.templates;
++      const userSlug = user?.email?.split('@')[0].replace(/[^a-z0-9]/gi, '-') || 'user';
++      const projectName = `${template.slug}-${userSlug}-${Date.now()}`;
++      
++      // 1. Create new GitHub repo for user
++      const { data: newRepo } = await octokit.repos.createUsingTemplate({
++        template_owner: template.repo_url.split('/')[3],
++        template_repo: template.repo_url.split('/')[4],
++        owner: process.env.GITHUB_ORG!,
++        name: projectName,
++        private: false,
++        description: `${template.name} - Deployed for ${user?.email}`,
++      });
++
++      // 2. Wait for repo to be ready
++      await new Promise(resolve => setTimeout(resolve, 3000));
++
++      // 3. Create Vercel project and deploy
++      const vercelResponse = await fetch('https://api.vercel.com/v9/projects', {
++        method: 'POST',
++        headers: {
++          'Authorization': `Bearer ${process.env.VERCEL_TOKEN}`,
++          'Content-Type': 'application/json',
++        },
++        body: JSON.stringify({
++          name: projectName,
++          gitRepository: {
++            repo: newRepo.full_name,
++            type: 'github',
++          },
++          framework: 'nextjs',
++          publicSource: false,
++          env: [
++            {
++              key: 'NEXT_PUBLIC_TEMPLATE_ID',
++              value: template.id,
++              target: ['production', 'preview'],
++            },
++            {
++              key: 'NEXT_PUBLIC_USER_ID',
++              value: purchase.user_id,
++              target: ['production', 'preview'],
++            },
++          ],
++        }),
++      });
++
++      if (!vercelResponse.ok) {
++        const error = await vercelResponse.text();
++        throw new Error(`Vercel project creation failed: ${error}`);
++      }
++
++      const vercelProject = await vercelResponse.json();
++
++      // 4. Trigger initial deployment
++      const deployResponse = await fetch(`https://api.vercel.com/v13/deployments`, {
++        method: 'POST',
++        headers: {
++          'Authorization': `Bearer ${process.env.VERCEL_TOKEN}`,
++          'Content-Type': 'application/json',
++        },
++        body: JSON.stringify({
++          name: projectName,
++          project: vercelProject.id,
++          target: 'production',
++          gitSource: {
++            ref: 'main',
++            repoId: newRepo.id.toString(),
++            type: 'github',
++          },
++        }),
++      });
++
++      if (!deployResponse.ok) {
++        const error = await deployResponse.text();
++        throw new Error(`Vercel deployment failed: ${error}`);
++      }
++
++      const deployment = await deployResponse.json();
++
++      // 5. Update purchase record with deployment info
++      const deployedUrl = `https://${projectName}.vercel.app`;
++      
++      await supabase
++        .from('template_purchases')
++        .update({
++          status: 'completed',
++          deployed_url: deployedUrl,
++          deployment_id: deployment.id,
++          github_repo_url: newRepo.html_url,
++          vercel_project_id: vercelProject.id,
++          deployed_at: new Date().toISOString(),
++          metadata: {
++            vercel_deployment: deployment,
++            github_repo: newRepo,
++          },
++        })
++        .eq('id', purchase.id);
++
++      // 6. Send confirmation email (optional)
++      if (user?.email) {
++        // Implement email notification
++        console.log(`Template deployed for ${user.email}: ${deployedUrl}`);
++      }
++
++      return NextResponse.json({
++        status: 'success',
++        purchase_id: purchase.id,
++        deployed_url: deployedUrl,
++      });
++
++    } catch (error) {
++      console.error('Deployment error:', error);
++      
++      // Update purchase status to failed
++      await supabase
++        .from('template_purchases')
++        .update({
++          status: 'failed',
++          metadata: {
++            error: error instanceof Error ? error.message : 'Deployment failed',
++          },
++        })
++        .eq('stripe_session_id', session.id);
++
++      return NextResponse.json(
++        { error: 'Deployment failed' },
++        { status: 500 }
++      );
++    }
++  }
++
++  return NextResponse.json({ received: true });
++}
++
++// Disable body parsing, Stripe needs raw body
++export const config = {
++  api: {
++    bodyParser: false,
++  },
++};
+diff --git a/apps/web/lib/stripe.ts b/apps/web/lib/stripe.ts
+new file mode 100644
+index 0000000..1234567
+--- /dev/null
++++ b/apps/web/lib/stripe.ts
+@@ -0,0 +1,6 @@
++import Stripe from 'stripe';
++
++export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
++  apiVersion: '2023-10-16',
++  typescript: true,
++});
+diff --git a/apps/web/__tests__/template-purchase.integration.test.ts b/apps/web/__tests__/template-purchase.integration.test.ts
+new file mode 100644
+index 0000000..1234567
+--- /dev/null
++++ b/apps/web/__tests__/template-purchase.integration.test.ts
+@@ -0,0 +1,98 @@
++import { describe, it, expect, beforeAll } from 'vitest';
++import { createClient } from '@supabase/supabase-js';
++import { stripe } from '@/lib/stripe';
++
++const supabase = createClient(
++  process.env.SUPABASE_URL!,
++  process.env.SUPABASE_SERVICE_ROLE_KEY!
++);
++
++describe('Template Purchase Integration', () => {
++  let testTemplateId: string;
++  let testUserId: string;
++
++  beforeAll(async () => {
++    // Create test template
++    const { data: template } = await supabase
++      .from('templates')
++      .insert({
++        slug: 'test-template',
++        name: 'Test Template',
++        description: 'Test template for integration testing',
++        price: 10.00,
++        preview_url: 'https://preview.test.com',
++        repo_url: 'https://github.com/test/template',
++        category: 'test',
++      })
++      .select()
++      .single();
++
++    testTemplateId = template!.id;
++
++    // Create test user
++    const { data: authData } = await supabase.auth.signUp({
++      email: 'test@example.com',
++      password: 'testpassword123',
++    });
++
++    testUserId = authData!.user!.id;
++  });
++
++  it('should create Stripe checkout session', async () => {
++    const response = await fetch('/api/purchase', {
++      method: 'POST',
++      headers: {
++        'Content-Type': 'application/json',
++        'Authorization': `Bearer ${process.env.TEST_AUTH_TOKEN}`,
++      },
++      body: JSON.stringify({ templateId: testTemplateId }),
++    });
++
++    expect(response.status).toBe(200);
++    const data = await response.json();
++    expect(data.url).toMatch(/checkout\.stripe\.com/);
++  });
++
++  it('should handle successful payment webhook', async () => {
++    // Create test checkout session
++    const session = await stripe.checkout.sessions.create({
++      payment_method_types: ['card'],
++      line_items: [{
++        price_data: {
++          currency: 'usd',
++          product_data: { name: 'Test Template' },
++          unit_amount: 1000,
++        },
++        quantity: 1,
++      }],
++      mode: 'payment',
++      success_url: 'http://localhost:3000/success',
++      cancel_url: 'http://localhost:3000/cancel',
++      metadata: {
++        user_id: testUserId,
++        template_id: testTemplateId,
++      },
++    });
++
++    // Simulate webhook
++    const webhookPayload = {
++      type: 'checkout.session.completed',
++      data: { object: session },
++    };
++
++    const response = await fetch('/api/stripe-webhook', {
++      method: 'POST',
++      headers: {
++        'stripe-signature': 'test_signature',
++      },
++      body: JSON.stringify(webhookPayload),
++    });
++
++    expect(response.status).toBe(200);
++
++    // Verify purchase record
++    const { data: purchase } = await supabase
++      .from('template_purchases')
++      .select('*')
++      .eq('stripe_session_id', session.id)
++      .single();
++
++    expect(purchase).toBeDefined();
++    expect(purchase!.status).toBe('completed');
++    expect(purchase!.deployed_url).toMatch(/vercel\.app/);
++  });
++});

@@ -1,0 +1,111 @@
+{
+  "common": {
+    "language": "Langue",
+    "home": "Accueil",
+    "about": "À propos",
+    "portfolio": "Portfolio",
+    "contact": "Contact",
+    "services": "Services",
+    "experience": "Expérience",
+    "skills": "Compétences",
+    "testimonials": "Témoignages",
+    "loading": "Chargement...",
+    "error": "Erreur",
+    "viewMore": "Voir Plus",
+    "getStarted": "Commencer",
+    "learnMore": "En Savoir Plus"
+  },
+  "landing": {
+    "hero": {
+      "title": "Créez Votre Portfolio Professionnel en Minutes",
+      "subtitle": "Génération de portfolios propulsée par l'IA qui met en valeur votre histoire unique",
+      "cta": "Commencer Maintenant"
+    },
+    "features": {
+      "title": "Pourquoi Choisir Notre Plateforme",
+      "ai": {
+        "title": "Contenu par IA",
+        "description": "Laissez notre IA créer des textes convaincants qui capturent votre essence professionnelle"
+      },
+      "design": {
+        "title": "Beaux Designs",
+        "description": "Des modèles époustouflants et adaptatifs qui sont superbes sur tous les appareils"
+      },
+      "fast": {
+        "title": "Ultra Rapide",
+        "description": "Générez votre portfolio complet en moins de 5 minutes"
+      }
+    }
+  },
+  "wizard": {
+    "title": "Construisons Votre Portfolio",
+    "step1": {
+      "label": "Informations de Base",
+      "name": "Votre Nom",
+      "namePlaceholder": "Jean Dupont",
+      "headline": "Titre Professionnel",
+      "headlinePlaceholder": "Développeur Full Stack | Résolveur de Problèmes Créatif"
+    },
+    "step2": {
+      "label": "Détails Professionnels",
+      "bioLength": "Longueur de la Bio",
+      "industry": "Industrie",
+      "industryPlaceholder": "Sélectionnez votre industrie",
+      "experience": "Années d'Expérience"
+    },
+    "step3": {
+      "label": "Préférences de Style",
+      "selectStyle": "Sélectionnez Votre Style",
+      "modern": "Moderne",
+      "professional": "Professionnel",
+      "creative": "Créatif",
+      "minimalist": "Minimaliste",
+      "bold": "Audacieux",
+      "elegant": "Élégant"
+    },
+    "submit": "Générer le Portfolio",
+    "processing": "Création de votre portfolio..."
+  },
+  "templates": {
+    "title": "Modèles de Portfolio",
+    "filters": {
+      "all": "Tous les Modèles",
+      "free": "Gratuit",
+      "premium": "Premium"
+    },
+    "card": {
+      "free": "Gratuit",
+      "premium": "Premium",
+      "preview": "Aperçu",
+      "purchase": "Acheter",
+      "useTemplate": "Utiliser le Modèle"
+    },
+    "purchase": {
+      "emailPrompt": "Entrez votre email pour acheter:"
+    }
+  },
+  "analytics": {
+    "title": "Tableau de Bord Analytique",
+    "dateRange": {
+      "24h": "Dernières 24 heures",
+      "7d": "7 derniers jours",
+      "30d": "30 derniers jours",
+      "90d": "90 derniers jours"
+    },
+    "metrics": {
+      "pageViews": "Vues de Page",
+      "uniqueVisitors": "Visiteurs Uniques",
+      "mrr": "Revenus Récurrents Mensuels",
+      "avgLatency": "Latence Moyenne"
+    },
+    "charts": {
+      "topPages": "Pages Principales",
+      "deviceBreakdown": "Répartition par Appareil",
+      "modelCosts": "Coûts du Modèle IA"
+    }
+  },
+  "seo": {
+    "defaultTitle": "Apex Portfolio - Portfolios Professionnels avec IA",
+    "defaultDescription": "Créez des portfolios professionnels époustouflants en minutes avec génération de contenu par IA"
+  }
+}

@@ -1,0 +1,82 @@
+FROM alpine:3.19
+
+# Install dependencies
+RUN apk add --no-cache \
+    bash \
+    curl \
+    postgresql-client \
+    rsync \
+    openssl \
+    ca-certificates \
+    iptables \
+    ip6tables \
+    iputils-ping \
+    tzdata \
+    cronie
+
+# Install Tailscale
+RUN wget https://pkgs.tailscale.com/stable/tailscale_latest_amd64.tgz && \
+    tar xzf tailscale_latest_amd64.tgz && \
+    mv tailscale_*_amd64/tailscale /usr/local/bin/ && \
+    mv tailscale_*_amd64/tailscaled /usr/local/bin/ && \
+    rm -rf tailscale_* && \
+    mkdir -p /var/lib/tailscale /var/run/tailscale
+
+# Create sync user
+RUN adduser -D -s /bin/bash sync && \
+    mkdir -p /data/sync /data/assets /data/vectors && \
+    chown -R sync:sync /data
+
+# Copy sync script
+COPY scripts/sync.sh /usr/local/bin/sync.sh
+RUN chmod +x /usr/local/bin/sync.sh
+
+# Copy entrypoint
+COPY <<'EOF' /entrypoint.sh
+#!/bin/bash
+set -e
+
+# Start Tailscale daemon
+tailscaled --state=/var/lib/tailscale/tailscaled.state \
+    --socket=/var/run/tailscale/tailscaled.sock &
+
+# Wait for daemon
+sleep 5
+
+# Authenticate with Tailscale
+if [ -n "$TAILSCALE_AUTHKEY" ]; then
+    tailscale up --authkey="$TAILSCALE_AUTHKEY" \
+        --hostname="${TAILSCALE_HOSTNAME:-apex-edge}" \
+        --accept-routes
+fi
+
+# Setup cron job if schedule provided
+if [ -n "$SYNC_SCHEDULE" ]; then
+    echo "$SYNC_SCHEDULE /usr/local/bin/sync.sh cron >> /var/log/sync.log 2>&1" | crontab -
+    echo "Cron job scheduled: $SYNC_SCHEDULE"
+    crond -f -l 2 &
+fi
+
+# Run initial sync if requested
+if [ "${RUN_INITIAL_SYNC:-true}" == "true" ]; then
+    echo "Running initial sync..."
+    /usr/local/bin/sync.sh
+fi
+
+# Keep container running
+tail -f /dev/null
+EOF
+
+RUN chmod +x /entrypoint.sh
+
+# Expose rsync port
+EXPOSE 873
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD tailscale status || exit 1
+
+USER sync
+WORKDIR /data
+
+ENTRYPOINT ["/entrypoint.sh"]

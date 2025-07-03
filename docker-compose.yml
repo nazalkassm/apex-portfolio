@@ -107,10 +107,41 @@ services:
     networks:
       - apex-network
 
+  edge-sync:
+    image: ghcr.io/nazalkassm/apex-portfolio/edge-sync:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.edge-sync
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    volumes:
+      - /dev/net/tun:/dev/net/tun
+      - tailscale_data:/var/lib/tailscale
+      - ./scripts/sync.sh:/usr/local/bin/sync.sh:ro
+      - sync_data:/data/sync
+      - postgres_data:/data/postgres
+    environment:
+      - TAILSCALE_AUTHKEY=${TAILSCALE_AUTHKEY}
+      - TAILSCALE_HOSTNAME=apex-edge-${EDGE_LOCATION:-default}
+      - SYNC_SCHEDULE=${SYNC_SCHEDULE:-0 2 * * *}
+      - PRODUCTION_DB_URL=${PRODUCTION_DB_URL}
+      - PRODUCTION_SUPABASE_URL=${PRODUCTION_SUPABASE_URL}
+      - PRODUCTION_SUPABASE_SERVICE_KEY=${PRODUCTION_SUPABASE_SERVICE_KEY}
+      - LOCAL_DB_CONTAINER=apex-portfolio-db-1
+      - SYNC_MODE=${SYNC_MODE:-incremental}
+    networks:
+      - apex-network
+    depends_on:
+      - db
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   ollama_data:
   redis_data:
+  tailscale_data:
+  sync_data:
 
 networks:
   apex-network:

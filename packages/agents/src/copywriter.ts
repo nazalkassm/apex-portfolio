@@ -172,6 +172,58 @@ Evaluate for tone drift and style consistency. Provide a risk score and detailed
   return { critique, tokens, latency };
 }
 
+// Helper function to generate OG metadata
+async function generateOGMetadata(
+  wizardData: State['wizardData'],
+  strategistOutput: State['strategistOutput']
+): Promise<{ ogTitle: string; ogDescription: string; ogImagePrompt: string; tokens: number; latency: number }> {
+  const prompt = `Generate Open Graph metadata for ${wizardData!.name}'s portfolio website.
+
+Profile:
+- Name: ${wizardData!.name}
+- Headline: ${wizardData!.headline}
+- Style: ${wizardData!.style_adjectives.join(', ')}
+- Keywords: ${strategistOutput!.seo_keywords.slice(0, 5).join(', ')}
+
+Create:
+1. og_title: Compelling title (max 60 chars) that includes their name
+2. og_description: Engaging description (max 160 chars) highlighting their expertise
+3. og_image_prompt: Detailed prompt for generating a 1200x630 hero image that represents their professional identity
+
+Return as JSON with keys: og_title, og_description, og_image_prompt`;
+
+  const startTime = Date.now();
+  
+  const response = await route(
+    {
+      messages: [
+        { role: 'system', content: 'You are an expert in social media optimization and visual storytelling.' },
+        { role: 'user', content: prompt }
+      ],
+      temperature: 0.7,
+      max_tokens: 300,
+      response_format: { type: 'json_object' }
+    },
+    {
+      modelHint: 'openai/o3-pro',
+      timeout: 30000
+    }
+  );
+
+  const latency = Date.now() - startTime;
+  const content = response.data.choices[0].message?.content || '';
+  const parsed = JSON.parse(content);
+  const tokens = response.data.usage?.total_tokens || 0;
+
+  return {
+    ogTitle: parsed.og_title,
+    ogDescription: parsed.og_description,
+    ogImagePrompt: parsed.og_image_prompt,
+    tokens,
+    latency
+  };
+}
+
 // Main copywriter node implementation
 export async function copywriterNode(state: State): Promise<Partial<State>> {
   console.log('[Copywriter] Starting copy generation...');
@@ -287,6 +339,22 @@ Maintain the ~120 word length and ensure it aligns with the ${wizardData.style_a
       rewriteTokens = rewriteResponse.data.usage?.total_tokens || 0;
     }
 
+    // Generate OG metadata for the first section only
+    let ogData: { ogTitle?: string; ogDescription?: string; ogImagePrompt?: string } = {};
+    let ogTokens = 0;
+    
+    if (section === strategistOutput.sections[0]) {
+      console.log('[Copywriter] Generating OG metadata for first section...');
+      const { ogTitle, ogDescription, ogImagePrompt, tokens: ogMetaTokens, latency: ogLatency } = 
+        await generateOGMetadata(wizardData, strategistOutput);
+      
+      ogData = { ogTitle, ogDescription, ogImagePrompt };
+      ogTokens = ogMetaTokens;
+      totalLatency += ogLatency;
+      
+      console.log('[Copywriter] OG metadata generated');
+    }
+
     // Store results in database
     const { error: dbError } = await supabase
       .from('copywriter_outputs')
@@ -303,7 +371,12 @@ Maintain the ~120 word length and ensure it aligns with the ${wizardData.style_a
         draft_tokens: draftTokens,
         critique_tokens: critiqueTokens,
         rewrite_tokens: rewriteTokens,
-        total_latency_ms: totalLatency
+        total_latency_ms: totalLatency,
+        ...(ogData.ogTitle && {
+          og_title: ogData.ogTitle,
+          og_description: ogData.ogDescription,
+          og_image_prompt: ogData.ogImagePrompt
+        })
       }]);
 
     if (dbError) {

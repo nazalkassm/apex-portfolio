@@ -1,0 +1,399 @@
+--- a/packages/shared/src/router.ts
++++ b/packages/shared/src/router.ts
+@@ -1,4 +1,6 @@
+ import axios, { AxiosRequestConfig, AxiosResponse } from 'axios';
++import Redis from 'ioredis';
++import { Langfuse } from 'langfuse';
+ 
+ export interface RouteOptions {
+   modelHint?: string;
+@@ -8,6 +10,7 @@ export interface RouteOptions {
+   maxRetries?: number;
+   forceProvider?: 'openrouter' | 'runpod';
++  tenantId?: string;
+ }
+ 
+ export interface OpenRouterPayload {
+@@ -50,6 +53,20 @@ interface CostMetrics {
+   requestCount: number;
+ }
+ 
++// Tenant-specific cost tracking
++interface TenantCostMetrics {
++  [tenantId: string]: {
++    hourlySpend: number;
++    lastHourReset: number;
++    isOverBudget: boolean;
++    budgetResetAt?: number;
++  };
++}
++
++// Model downgrade mapping for budget constraints
++const BUDGET_DOWNGRADE_MAP: Record<string, string> = {
++  'anthropic/claude-3-opus': 'openai/gpt-4o-mini',
++  'openai/gpt-4o': 'openai/gpt-4o-mini',
++  'openai/gpt-4-turbo': 'openai/gpt-4o-mini',
++};
++
+ // Model pricing (USD per 1M tokens)
+ const MODEL_PRICING: Record<string, { input: number; output: number }> = {
+   // OpenAI models
+   'openai/gpt-4o': { input: 5.0, output: 15.0 },
+   'openai/gpt-4-turbo': { input: 10.0, output: 30.0 },
+   'openai/gpt-3.5-turbo': { input: 0.5, output: 1.5 },
++  'openai/gpt-4o-mini': { input: 0.15, output: 0.6 },
+   
+   // Anthropic models
+@@ -83,6 +100,15 @@ export class OpenRouterClient {
+   private costMetrics: CostMetrics;
+   private readonly costThreshold: number;
+   private readonly costWindowMinutes: number;
++  
++  // Advanced budget tracking
++  private readonly budgetThreshold: number;
++  private tenantMetrics: TenantCostMetrics = {};
++  private redis: Redis | null = null;
++  private langfuse: Langfuse | null = null;
++  
++  // Routing state
++  private routingOverrides: Map<string, { model: string; expiresAt: number }> = new Map();
+ 
+   constructor() {
+     this.apiKey = process.env.OPENROUTER_API_KEY || '';
+@@ -98,6 +124,33 @@ export class OpenRouterClient {
+     // Cost management
+     this.costThreshold = parseFloat(process.env.COST_THRESHOLD_USD_PER_MINUTE || '0.50');
+     this.costWindowMinutes = parseInt(process.env.COST_WINDOW_MINUTES || '5', 10);
++    this.budgetThreshold = parseFloat(process.env.BUDGET_THRESHOLD || '10.0'); // $10/hour default
++    
++    // Initialize Redis if configured
++    if (process.env.REDIS_URL) {
++      try {
++        this.redis = new Redis(process.env.REDIS_URL);
++        console.log('[Router] Redis initialized for persistent routing state');
++      } catch (error) {
++        console.error('[Router] Failed to initialize Redis:', error);
++      }
++    }
++    
++    // Initialize Langfuse if configured
++    if (process.env.LANGFUSE_SECRET_KEY && process.env.LANGFUSE_PUBLIC_KEY) {
++      try {
++        this.langfuse = new Langfuse({
++          secretKey: process.env.LANGFUSE_SECRET_KEY,
++          publicKey: process.env.LANGFUSE_PUBLIC_KEY,
++          baseUrl: process.env.LANGFUSE_BASE_URL,
++        });
++        console.log('[Router] Langfuse initialized for cost tracking');
++      } catch (error) {
++        console.error('[Router] Failed to initialize Langfuse:', error);
++      }
++    }
++    
++    // Start hourly metrics reset timer
++    this.startHourlyResetTimer();
+     
+     // Initialize cost metrics
+@@ -134,6 +187,90 @@ export class OpenRouterClient {
+     return inputCost + outputCost;
+   }
+ 
++  /**
++   * Track tenant-specific hourly spend
++   */
++  private async updateTenantMetrics(tenantId: string, cost: number, model: string): Promise<boolean> {
++    const now = Date.now();
++    const currentHour = Math.floor(now / (1000 * 60 * 60));
++    
++    // Initialize tenant metrics if not exists
++    if (!this.tenantMetrics[tenantId]) {
++      this.tenantMetrics[tenantId] = {
++        hourlySpend: 0,
++        lastHourReset: currentHour,
++        isOverBudget: false,
++      };
++    }
++    
++    const metrics = this.tenantMetrics[tenantId];
++    
++    // Reset if new hour
++    if (currentHour > metrics.lastHourReset) {
++      metrics.hourlySpend = 0;
++      metrics.lastHourReset = currentHour;
++      metrics.isOverBudget = false;
++      
++      // Clear Redis override if exists
++      if (this.redis) {
++        await this.redis.del(`routing:override:${tenantId}`);
++      }
++    }
++    
++    // Update spend
++    metrics.hourlySpend += cost;
++    
++    // Check if over budget
++    if (metrics.hourlySpend > this.budgetThreshold && !metrics.isOverBudget) {
++      metrics.isOverBudget = true;
++      metrics.budgetResetAt = (currentHour + 1) * 60 * 60 * 1000;
++      
++      console.warn(`[Router] Tenant ${tenantId} exceeded budget threshold: $${metrics.hourlySpend.toFixed(2)}/${this.budgetThreshold}`);
++      
++      // Store override in Redis with TTL
++      if (this.redis) {
++        const ttl = Math.ceil((metrics.budgetResetAt - now) / 1000);
++        await this.redis.setex(
++          `routing:override:${tenantId}`,
++          ttl,
++          JSON.stringify({
++            reason: 'budget_exceeded',
++            downgradeModel: 'openai/gpt-4o-mini',
++            originalSpend: metrics.hourlySpend,
++          })
++        );
++      }
++      
++      // Report to Langfuse
++      if (this.langfuse) {
++        this.langfuse.track({
++          name: 'budget_exceeded',
++          metadata: {
++            tenantId,
++            hourlySpend: metrics.hourlySpend,
++            threshold: this.budgetThreshold,
++            model,
++          },
++          tags: ['cost_band:over_budget'],
++        });
++      }
++    }
++    
++    // Report cost band to Langfuse
++    if (this.langfuse) {
++      const costBand = this.getCostBand(metrics.hourlySpend);
++      this.langfuse.track({
++        name: 'api_request',
++        metadata: {
++          tenantId,
++          model,
++          cost,
++          hourlySpend: metrics.hourlySpend,
++        },
++        tags: [`cost_band:${costBand}`],
++      });
++    }
++    
++    return metrics.isOverBudget;
++  }
++
+   /**
+    * Update cost metrics and check if threshold is exceeded
+    */
+@@ -166,6 +303,36 @@ export class OpenRouterClient {
+     return this.costMetrics.costPerMinute > this.costThreshold;
+   }
+ 
++  /**
++   * Get cost band for Langfuse tagging
++   */
++  private getCostBand(hourlySpend: number): string {
++    const percentage = (hourlySpend / this.budgetThreshold) * 100;
++    
++    if (percentage >= 100) return 'over_budget';
++    if (percentage >= 80) return 'high';
++    if (percentage >= 50) return 'medium';
++    if (percentage >= 20) return 'low';
++    return 'minimal';
++  }
++
++  /**
++   * Check for routing override from Redis
++   */
++  private async getRoutingOverride(tenantId: string): Promise<string | null> {
++    if (!this.redis) return null;
++    
++    try {
++      const override = await this.redis.get(`routing:override:${tenantId}`);
++      if (override) {
++        const data = JSON.parse(override);
++        return data.downgradeModel;
++      }
++    } catch (error) {
++      console.error('[Router] Failed to get routing override:', error);
++    }
++    
++    return null;
++  }
++
+   /**
+    * Route request to RunPod
+    */
+@@ -204,6 +371,17 @@ export class OpenRouterClient {
+ 
+   /**
+    * Route a request to OpenRouter with auto routing or manual override
++   * Now includes tenant-aware budget management
+    */
+   async route(
+     payload: OpenRouterPayload,
+@@ -216,8 +394,29 @@ export class OpenRouterClient {
+       timeout = this.defaultTimeout,
+       maxRetries = 3,
+       forceProvider,
++      tenantId = 'default',
+     } = options;
++    
++    // Check for tenant-specific routing override
++    let budgetOverrideModel: string | null = null;
++    if (tenantId) {
++      // Check Redis for persistent override
++      budgetOverrideModel = await this.getRoutingOverride(tenantId);
++      
++      // Check in-memory metrics
++      if (!budgetOverrideModel && this.tenantMetrics[tenantId]?.isOverBudget) {
++        budgetOverrideModel = 'openai/gpt-4o-mini';
++      }
++    }
+ 
++    // Apply budget override if exists and no force provider
++    if (budgetOverrideModel && !forceProvider) {
++      console.log(`[Router] Applying budget override for tenant ${tenantId}: ${budgetOverrideModel}`);
++      // Override the model hint to use budget-friendly model
++      options.modelHint = budgetOverrideModel;
++    }
++    
+     // Check if we should force RunPod due to cost
+     const costExceeded = this.costMetrics.costPerMinute > this.costThreshold;
+     const shouldUseRunPod = forceProvider === 'runpod' || 
+@@ -234,7 +394,13 @@ export class OpenRouterClient {
+     }
+ 
+     // Determine the model to use
+-    let model = this.selectModel(modelHint, role, agentOverride);
++    let model = this.selectModel(
++      budgetOverrideModel || modelHint, 
++      role, 
++      agentOverride
++    );
++    
++    // Store original model for cost tracking
++    const originalModel = model || modelHint || 'auto';
+     
+     // Build the request payload
+@@ -272,6 +438,16 @@ export class OpenRouterClient {
+         const cost = this.calculateCost(response.data.model, response.data.usage);
+         const thresholdExceeded = this.updateCostMetrics(cost);
+         
++        // Update tenant-specific metrics
++        if (tenantId) {
++          const tenantOverBudget = await this.updateTenantMetrics(
++            tenantId,
++            cost,
++            response.data.model
++          );
++          
++          // Log if tenant is over budget
++          if (tenantOverBudget && process.env.NODE_ENV !== 'test') {
++            console.warn(`[Router] Tenant ${tenantId} is over budget, future requests will use gpt-4o-mini`);
++          }
++        }
++        
+         // Log successful routing for monitoring
+         if (process.env.NODE_ENV !== 'test') {
+-          console.log(`[OpenRouter] Successfully routed to: ${response.data.model} (cost: $${cost.toFixed(6)})`);
++          console.log(`[OpenRouter] Successfully routed to: ${response.data.model} (cost: $${cost.toFixed(6)}, tenant: ${tenantId})`);
+           if (thresholdExceeded) {
+             console.warn(`[OpenRouter] Cost threshold exceeded! Consider using RunPod for next requests.`);
+@@ -319,8 +495,17 @@ export class OpenRouterClient {
+   /**
+    * Select the appropriate model based on hints, role, and overrides
++   * Now includes budget-aware downgrades
+    */
+   private selectModel(modelHint?: string, role?: string, agentOverride?: string): string {
++    // Check if model hint is already a downgraded model
++    if (modelHint === 'openai/gpt-4o-mini') {
++      return modelHint;
++    }
++    
+     // Priority 1: Agent override (for strategist role)
+     if (agentOverride && role === 'strategist') {
++      // Check if we should downgrade the override
++      if (BUDGET_DOWNGRADE_MAP[agentOverride]) {
++        const tenant = this.tenantMetrics['default'];
++        if (tenant?.isOverBudget) {
++          return BUDGET_DOWNGRADE_MAP[agentOverride];
++        }
++      }
+       return agentOverride;
+     }
+@@ -377,6 +562,17 @@ export class OpenRouterClient {
+     return new Promise(resolve => setTimeout(resolve, ms));
+   }
+ 
++  /**
++   * Start hourly reset timer for tenant metrics
++   */
++  private startHourlyResetTimer(): void {
++    // Reset metrics at the start of each hour
++    setInterval(() => {
++      const currentHour = Math.floor(Date.now() / (1000 * 60 * 60));
++      // Metrics will be reset on next request for each tenant
++      console.log(`[Router] Hourly reset timer triggered at hour ${currentHour}`);
++    }, 60 * 60 * 1000); // Every hour
++  }
++
+   /**
+    * Check if a model supports a specific feature
+    */
+@@ -425,6 +625,44 @@ export class OpenRouterClient {
+       requestCount: 0,
+     };
+   }
++
++  /**
++   * Get tenant metrics (for monitoring)
++   */
++  getTenantMetrics(tenantId: string): TenantCostMetrics[string] | undefined {
++    return this.tenantMetrics[tenantId];
++  }
++
++  /**
++   * Force budget override for testing
++   */
++  async forceBudgetOverride(tenantId: string, hourlySpend: number): Promise<void> {
++    this.tenantMetrics[tenantId] = {
++      hourlySpend,
++      lastHourReset: Math.floor(Date.now() / (1000 * 60 * 60)),
++      isOverBudget: hourlySpend > this.budgetThreshold,
++      budgetResetAt: hourlySpend > this.budgetThreshold 
++        ? (Math.floor(Date.now() / (1000 * 60 * 60)) + 1) * 60 * 60 * 1000
++        : undefined,
++    };
++    
++    if (this.redis && hourlySpend > this.budgetThreshold) {
++      const ttl = 3600; // 1 hour
++      await this.redis.setex(
++        `routing:override:${tenantId}`,
++        ttl,
++        JSON.stringify({
++          reason: 'budget_exceeded',
++          downgradeModel: 'openai/gpt-4o-mini',
++          originalSpend: hourlySpend,
++        })
++      );
++    }
++  }
++
++  /**
++   * Cleanup resources
++   */
++  async cleanup(): Promise<void> {
++    if (this.redis) {
++      await this.redis.quit();
++    }
++    if (this.langfuse) {
++      await this.langfuse.flush();
++    }
++  }
+ }
+ 
+ // Export singleton instance (lazy initialization for testing)

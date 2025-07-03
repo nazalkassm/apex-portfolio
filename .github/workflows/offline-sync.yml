@@ -1,0 +1,168 @@
+name: Offline Edge Sync CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docker-compose.yml'
+      - 'Dockerfile.edge-sync'
+      - 'scripts/sync.sh'
+      - '.github/workflows/offline-sync.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docker-compose.yml'
+      - 'Dockerfile.edge-sync'
+      - 'scripts/sync.sh'
+  schedule:
+    - cron: '0 0 * * 0' # Weekly test
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}/edge-sync
+
+jobs:
+  test-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Create test environment
+        run: |
+          cat > .env.test <<EOF
+          TAILSCALE_AUTHKEY=test-key
+          EDGE_LOCATION=ci-test
+          PRODUCTION_DB_URL=postgresql://test:test@localhost:5432/test
+          PRODUCTION_SUPABASE_URL=https://test.supabase.co
+          PRODUCTION_SUPABASE_SERVICE_KEY=test-service-key
+          SYNC_MODE=full
+          EOF
+
+      - name: Test Docker Compose up
+        run: |
+          docker-compose --env-file .env.test up -d db redis
+          sleep 10
+          docker-compose --env-file .env.test ps
+          docker-compose --env-file .env.test logs db
+
+      - name: Test sync script syntax
+        run: |
+          chmod +x scripts/sync.sh
+          bash -n scripts/sync.sh
+
+      - name: Build edge-sync image
+        run: |
+          docker-compose --env-file .env.test build edge-sync
+
+      - name: Test edge-sync container
+        run: |
+          docker-compose --env-file .env.test run --rm edge-sync /bin/sh -c "ls -la /usr/local/bin/sync.sh"
+
+      - name: Clean up
+        if: always()
+        run: |
+          docker-compose --env-file .env.test down -v
+
+  build-and-push:
+    runs-on: ubuntu-latest
+    needs: test-compose
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push edge-sync image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile.edge-sync
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  integration-test:
+    runs-on: ubuntu-latest
+    needs: test-compose
+    services:
+      postgres:
+        image: supabase/postgres:15.1.0.117
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup test data
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -d test <<EOF
+          CREATE EXTENSION IF NOT EXISTS vector;
+          CREATE TABLE portfolios (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            user_id TEXT NOT NULL,
+            content JSONB,
+            created_at TIMESTAMP DEFAULT NOW(),
+            updated_at TIMESTAMP DEFAULT NOW()
+          );
+          INSERT INTO portfolios (user_id, content) VALUES 
+            ('test-user-1', '{"name": "Test Portfolio 1"}'),
+            ('test-user-2', '{"name": "Test Portfolio 2"}');
+          EOF
+
+      - name: Test sync operations
+        run: |
+          # Create mock Tailscale environment
+          mkdir -p /tmp/tailscale
+          touch /tmp/tailscale/tailscaled.sock
+          
+          # Test database export
+          PGPASSWORD=postgres pg_dump -h localhost -U postgres -d test \
+            --data-only --table=portfolios | gzip > /tmp/test_dump.sql.gz
+          
+          # Verify dump
+          gunzip -c /tmp/test_dump.sql.gz | grep -q "Test Portfolio"
+          echo "Database export test passed"
+
+      - name: Validate sync scheduling
+        run: |
+          # Check cron syntax
+          echo "0 2 * * *" | crontab -
+          crontab -l | grep -q "0 2 \* \* \*"
+          echo "Cron validation passed"

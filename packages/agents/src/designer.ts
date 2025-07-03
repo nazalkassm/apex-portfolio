@@ -98,9 +98,12 @@ const DESIGNER_SYSTEM_PROMPT = `You are an expert UI/UX designer specializing in
 Your task is to create a cohesive color palette for a portfolio website that:
 
 1. Reflects the person's style adjectives and professional identity
-2. Ensures WCAG AA compliance (minimum 4.5:1 contrast ratio for normal text)
-3. Creates visual hierarchy and emotional resonance
-4. Works well across different screen types and lighting conditions
+2. PRIORITIZES WCAG AAA compliance (7:1 contrast ratio for normal text, 4.5:1 for large text) where the brand allows
+3. Falls back to WCAG AA compliance (4.5:1 for normal text) only when AAA would compromise brand identity
+4. Creates visual hierarchy and emotional resonance
+5. Works well across different screen types and lighting conditions
+
+IMPORTANT: Always attempt AAA contrast first. Only use AA if achieving AAA would significantly compromise the brand colors or user's style preferences.
 
 Consider color psychology, industry standards, and modern design trends.
 Generate a comprehensive palette with primary, secondary, accent, and neutral colors.`;
@@ -152,7 +155,13 @@ Generate a palette with:
 - Text colors (primary and secondary)
 - Success, warning, and error colors
 
-Ensure all colors work well together and support the desired aesthetic.`;
+CRITICAL REQUIREMENTS:
+1. FIRST attempt to achieve WCAG AAA contrast (7:1 for normal text) for all text/background combinations
+2. If AAA contrast would significantly compromise the brand aesthetic, provide AA compliant alternatives
+3. Include both AAA and AA versions where applicable
+4. Clearly indicate which color pairs achieve AAA vs AA compliance
+
+Ensure all colors work well together and support the desired aesthetic while maximizing accessibility.`;
 
   const startTime = Date.now();
   
