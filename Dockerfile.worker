@@ -1,0 +1,25 @@
+FROM node:20-alpine
+
+RUN apk add --no-cache python3 make g++ curl
+
+RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
+
+WORKDIR /app
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/agents/package.json ./packages/agents/
+COPY packages/shared/package.json ./packages/shared/
+COPY packages/ui/package.json ./packages/ui/
+
+RUN pnpm install --frozen-lockfile
+
+COPY packages ./packages
+
+RUN pnpm --filter @apex-portfolio/agents build
+RUN pnpm --filter @apex-portfolio/shared build
+
+WORKDIR /app/packages/agents
+
+EXPOSE 8000
+
+CMD ["pnpm", "start:worker"]

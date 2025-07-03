@@ -16,6 +16,7 @@
     "clean": "rm -rf node_modules .turbo"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
     "axios": "^1.6.0"
   },
   "devDependencies": {

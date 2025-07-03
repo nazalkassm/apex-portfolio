@@ -1,0 +1,167 @@
+name: Lighthouse CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 8
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build application
+        run: pnpm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
+
+      - name: Start preview server
+        run: |
+          cd apps/web
+          pnpm start &
+          echo $! > server.pid
+          sleep 10
+        env:
+          PORT: 3000
+
+      - name: Run Lighthouse CI
+        uses: treosh/lighthouse-ci-action@v12
+        id: lighthouse
+        with:
+          configPath: './.lighthouserc.json'
+          uploadArtifacts: true
+          temporaryPublicStorage: true
+        env:
+          LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
+
+      - name: Format Lighthouse results
+        id: format-results
+        if: always()
+        run: |
+          # Extract scores and format them
+          echo "## 🚦 Lighthouse Results" > lighthouse-comment.md
+          echo "" >> lighthouse-comment.md
+          
+          # Parse the manifest.json from Lighthouse CI results
+          if [ -f ".lighthouseci/manifest.json" ]; then
+            # Get the first result URL
+            URL=$(jq -r '.[0].url' .lighthouseci/manifest.json)
+            
+            # Get median scores across runs
+            PERF_SCORE=$(jq -r '[.[].summary.performance] | add / length | . * 100 | round' .lighthouseci/manifest.json)
+            BEST_PRACTICES_SCORE=$(jq -r '[.[].summary."best-practices"] | add / length | . * 100 | round' .lighthouseci/manifest.json)
+            ACCESSIBILITY_SCORE=$(jq -r '[.[].summary.accessibility] | add / length | . * 100 | round' .lighthouseci/manifest.json)
+            SEO_SCORE=$(jq -r '[.[].summary.seo] | add / length | . * 100 | round' .lighthouseci/manifest.json)
+            
+            echo "### 📊 Scores for \`$URL\`" >> lighthouse-comment.md
+            echo "" >> lighthouse-comment.md
+            echo "| Metric | Score | Status |" >> lighthouse-comment.md
+            echo "|--------|-------|--------|" >> lighthouse-comment.md
+            
+            # Performance
+            if [ "$PERF_SCORE" -ge 90 ]; then
+              echo "| 🎯 Performance | $PERF_SCORE/100 | ✅ Pass |" >> lighthouse-comment.md
+            else
+              echo "| 🎯 Performance | $PERF_SCORE/100 | ❌ Fail (min: 90) |" >> lighthouse-comment.md
+            fi
+            
+            # Best Practices
+            if [ "$BEST_PRACTICES_SCORE" -ge 90 ]; then
+              echo "| 📋 Best Practices | $BEST_PRACTICES_SCORE/100 | ✅ Pass |" >> lighthouse-comment.md
+            else
+              echo "| 📋 Best Practices | $BEST_PRACTICES_SCORE/100 | ❌ Fail (min: 90) |" >> lighthouse-comment.md
+            fi
+            
+            echo "| ♿ Accessibility | $ACCESSIBILITY_SCORE/100 | ⚠️ Warning (min: 90) |" >> lighthouse-comment.md
+            echo "| 🔍 SEO | $SEO_SCORE/100 | ⚠️ Warning (min: 90) |" >> lighthouse-comment.md
+            
+            # Add performance metrics
+            echo "" >> lighthouse-comment.md
+            echo "### ⚡ Performance Metrics" >> lighthouse-comment.md
+            echo "" >> lighthouse-comment.md
+            echo "| Metric | Value | Budget |" >> lighthouse-comment.md
+            echo "|--------|-------|--------|" >> lighthouse-comment.md
+            
+            # Extract specific metrics from the first run
+            FCP=$(jq -r '.[0].summary."first-contentful-paint"' .lighthouseci/manifest.json)
+            LCP=$(jq -r '.[0].summary."largest-contentful-paint"' .lighthouseci/manifest.json)
+            CLS=$(jq -r '.[0].summary."cumulative-layout-shift"' .lighthouseci/manifest.json)
+            TBT=$(jq -r '.[0].summary."total-blocking-time"' .lighthouseci/manifest.json)
+            
+            echo "| First Contentful Paint | ${FCP}ms | ≤ 1800ms |" >> lighthouse-comment.md
+            echo "| Largest Contentful Paint | ${LCP}ms | ≤ 2500ms |" >> lighthouse-comment.md
+            echo "| Cumulative Layout Shift | $CLS | ≤ 0.1 |" >> lighthouse-comment.md
+            echo "| Total Blocking Time | ${TBT}ms | ≤ 200ms |" >> lighthouse-comment.md
+            
+            # Add bundle sizes
+            echo "" >> lighthouse-comment.md
+            echo "### 📦 Bundle Sizes" >> lighthouse-comment.md
+            echo "" >> lighthouse-comment.md
+            echo "| Resource | Size | Budget |" >> lighthouse-comment.md
+            echo "|----------|------|--------|" >> lighthouse-comment.md
+            
+            # Note: These would need to be extracted from the detailed results
+            echo "| JavaScript | Check report | ≤ 250 KB |" >> lighthouse-comment.md
+            echo "| CSS | Check report | ≤ 100 KB |" >> lighthouse-comment.md
+            echo "| Images | Check report | ≤ 500 KB |" >> lighthouse-comment.md
+            
+            # Add links to full reports
+            echo "" >> lighthouse-comment.md
+            echo "### 📄 Full Reports" >> lighthouse-comment.md
+            echo "" >> lighthouse-comment.md
+            
+            # Get report URLs from the action output
+            if [ -n "${{ steps.lighthouse.outputs.links }}" ]; then
+              echo "${{ steps.lighthouse.outputs.links }}" >> lighthouse-comment.md
+            else
+              echo "View detailed reports in the [Lighthouse CI artifacts](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})" >> lighthouse-comment.md
+            fi
+          else
+            echo "❌ Failed to generate Lighthouse report" >> lighthouse-comment.md
+          fi
+          
+          # Set output
+          echo "comment-file=lighthouse-comment.md" >> $GITHUB_OUTPUT
+
+      - name: Comment on PR
+        if: github.event_name == 'pull_request'
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: lighthouse-results
+          path: lighthouse-comment.md
+
+      - name: Stop preview server
+        if: always()
+        run: |
+          if [ -f apps/web/server.pid ]; then
+            kill $(cat apps/web/server.pid) || true
+            rm apps/web/server.pid
+          fi
+
+      - name: Check Lighthouse assertions
+        run: |
+          # The Lighthouse CI action will fail if assertions don't pass
+          # This step ensures the job fails appropriately
+          if [ "${{ steps.lighthouse.outcome }}" != "success" ]; then
+            echo "❌ Lighthouse CI assertions failed!"
+            exit 1
+          fi

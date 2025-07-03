@@ -1,4 +1,5 @@
 import { Button } from '@apex-portfolio/ui';
+import Link from 'next/link';
 
 export default function Home() {
   return (
@@ -8,12 +9,14 @@ export default function Home() {
           Welcome to Apex Portfolio
         </h1>
         <p className="text-xl text-gray-600 mb-8">
-          A modern monorepo setup with pnpm, Next.js, and TypeScript
+          Create your AI-powered portfolio in minutes
         </p>
         <div className="flex gap-4 justify-center">
-          <Button variant="primary" size="lg">
-            Get Started
-          </Button>
+          <Link href="/wizard">
+            <Button variant="primary" size="lg">
+              Get Started
+            </Button>
+          </Link>
           <Button variant="outline" size="lg">
             Learn More
           </Button>

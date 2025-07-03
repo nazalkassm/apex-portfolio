@@ -1,0 +1,49 @@
+import { Langfuse } from 'langfuse';
+// Lazy initialization to support testing
+let langfuseInstance = null;
+function getLangfuse() {
+    if (!langfuseInstance) {
+        langfuseInstance = new Langfuse({
+            publicKey: process.env.LANGFUSE_PUBLIC_KEY || '',
+            secretKey: process.env.LANGFUSE_SECRET_KEY || '',
+            baseUrl: process.env.LANGFUSE_BASE_URL || 'https://cloud.langfuse.com',
+            enabled: process.env.NODE_ENV === 'production',
+        });
+    }
+    return langfuseInstance;
+}
+// Export for testing purposes
+export function resetLangfuseInstance() {
+    langfuseInstance = null;
+}
+export const langfuse = getLangfuse();
+// Helper function to add release tag to a span
+export function withRelease(span) {
+    const releaseTag = process.env.RELEASE_TAG;
+    if (!releaseTag) {
+        return span;
+    }
+    // Add release tag to existing tags array or create new one
+    const tags = [...(span.tags || [])];
+    const releaseTagValue = `release:${releaseTag}`;
+    if (!tags.includes(releaseTagValue)) {
+        tags.push(releaseTagValue);
+    }
+    return {
+        ...span,
+        tags,
+    };
+}
+// Custom trace function that automatically adds release tags
+export const trace = ((params, callback) => {
+    // Add release tag to trace params
+    const paramsWithRelease = withRelease(params);
+    const langfuseClient = getLangfuse();
+    if (callback) {
+        return langfuseClient.trace(paramsWithRelease, callback);
+    }
+    return langfuseClient.trace(paramsWithRelease);
+});
+export const generation = (...args) => getLangfuse().generation(...args);
+// Flush on serverless shutdown
+export const flushAsync = () => getLangfuse().flushAsync();

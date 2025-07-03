@@ -1,0 +1,164 @@
+name: TRACE Export and Fine-tune
+
+on:
+  schedule:
+    # Run every night at 2 AM UTC
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      days_back:
+        description: 'Number of days to export feedback'
+        required: false
+        default: '7'
+
+jobs:
+  export-feedback:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Install dependencies
+      run: npm install @supabase/supabase-js csv-writer
+
+    - name: Export feedback to CSV
+      env:
+        SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+        SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      run: |
+        node << 'EOF'
+        const { createClient } = require('@supabase/supabase-js');
+        const createCsvWriter = require('csv-writer').createObjectCsvWriter;
+        const fs = require('fs');
+        
+        const supabase = createClient(
+          process.env.SUPABASE_URL,
+          process.env.SUPABASE_SERVICE_ROLE_KEY
+        );
+        
+        async function exportFeedback() {
+          const daysBack = parseInt('${{ github.event.inputs.days_back }}' || '7');
+          const startDate = new Date();
+          startDate.setDate(startDate.getDate() - daysBack);
+          
+          const { data, error } = await supabase
+            .from('feedback')
+            .select('*')
+            .gte('created_at', startDate.toISOString())
+            .order('created_at', { ascending: false });
+          
+          if (error) {
+            console.error('Error fetching feedback:', error);
+            process.exit(1);
+          }
+          
+          console.log(`Found ${data.length} feedback entries`);
+          
+          // Create CSV
+          const csvWriter = createCsvWriter({
+            path: 'feedback_export.csv',
+            header: [
+              { id: 'id', title: 'ID' },
+              { id: 'section_id', title: 'Section ID' },
+              { id: 'section_type', title: 'Section Type' },
+              { id: 'rating', title: 'Rating' },
+              { id: 'user_id', title: 'User ID' },
+              { id: 'metadata', title: 'Metadata' },
+              { id: 'created_at', title: 'Created At' }
+            ]
+          });
+          
+          await csvWriter.writeRecords(data.map(record => ({
+            ...record,
+            metadata: JSON.stringify(record.metadata)
+          })));
+          
+          // Create TRACE dataset format
+          const traceData = data.map(record => ({
+            input: `Section: ${record.section_type}/${record.section_id}`,
+            output: record.rating === 'helpful' ? 'positive' : 'negative',
+            metadata: {
+              ...record.metadata,
+              timestamp: record.created_at,
+              user_id: record.user_id
+            }
+          }));
+          
+          fs.writeFileSync('trace_dataset.json', JSON.stringify(traceData, null, 2));
+          
+          console.log('Export completed successfully');
+        }
+        
+        exportFeedback().catch(console.error);
+        EOF
+
+    - name: Upload feedback artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: feedback-export-${{ github.run_id }}
+        path: |
+          feedback_export.csv
+          trace_dataset.json
+
+    - name: Trigger RunPod fine-tune job
+      if: github.event_name == 'schedule' || github.event.inputs.trigger_finetune == 'true'
+      env:
+        RUNPOD_API_KEY: ${{ secrets.RUNPOD_API_KEY }}
+        RUNPOD_ENDPOINT_ID: ${{ secrets.RUNPOD_ENDPOINT_ID }}
+      run: |
+        # Install TRACE CLI (example - adjust based on actual TRACE library)
+        pip install trace-rlhf
+        
+        # Prepare the fine-tuning job
+        trace prepare \
+          --dataset trace_dataset.json \
+          --base-model "meta-llama/Llama-2-7b-hf" \
+          --output-dir ./trace_job
+        
+        # Trigger RunPod job
+        curl -X POST "https://api.runpod.ai/v2/${RUNPOD_ENDPOINT_ID}/run" \
+          -H "Authorization: Bearer ${RUNPOD_API_KEY}" \
+          -H "Content-Type: application/json" \
+          -d '{
+            "input": {
+              "job_type": "finetune",
+              "dataset_url": "${{ steps.upload.outputs.artifact-url }}/trace_dataset.json",
+              "base_model": "meta-llama/Llama-2-7b-hf",
+              "training_args": {
+                "num_epochs": 3,
+                "batch_size": 4,
+                "learning_rate": 2e-5,
+                "warmup_steps": 100,
+                "gradient_accumulation_steps": 8
+              },
+              "output_bucket": "s3://apex-portfolio-models/trace-adapters",
+              "callback_url": "${{ secrets.WEBHOOK_URL }}"
+            }
+          }'
+
+    - name: Store job metadata
+      run: |
+        echo "{
+          \"run_id\": \"${{ github.run_id }}\",
+          \"timestamp\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",
+          \"feedback_count\": $(jq length trace_dataset.json),
+          \"days_exported\": \"${{ github.event.inputs.days_back }}\"
+        }" > job_metadata.json
+
+    - name: Commit adapter metadata
+      if: success()
+      run: |
+        mkdir -p models/trace-adapters
+        cp job_metadata.json models/trace-adapters/latest_job.json
+        
+        git config --local user.email "github-actions[bot]@users.noreply.github.com"
+        git config --local user.name "github-actions[bot]"
+        git add models/trace-adapters/latest_job.json
+        git commit -m "Update TRACE adapter metadata [skip ci]" || echo "No changes to commit"
+        git push

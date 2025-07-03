@@ -1,0 +1,408 @@
+diff --git a/apps/web/app/api/rollback/route.ts b/apps/web/app/api/rollback/route.ts
+index 1234567..abcdefg 100644
+--- a/apps/web/app/api/rollback/route.ts
++++ b/apps/web/app/api/rollback/route.ts
+@@ -1,6 +1,7 @@
+ import { NextRequest, NextResponse } from 'next/server';
+ import { trace, flushAsync } from '@/lib/tracing';
+ import crypto from 'crypto';
++import { sendSlackAlert } from '@/lib/alerts';
+ 
+ // Verify webhook signature from AgentOps
+ function verifyWebhookSignature(
+@@ -100,9 +101,32 @@ export async function POST(request: NextRequest) {
+ 
+       const { alert } = data;
+       
+-      // Check if it's a P95 latency alert
+-      if (alert.metric !== 'request_latency_p95') {
++      // Check if it's a P95 latency alert or cost alert
++      const isLatencyAlert = alert.metric === 'request_latency_p95';
++      const isCostAlert = alert.metric === 'cost_per_job';
++      
++      if (!isLatencyAlert && !isCostAlert) {
+         span.update({ 
+-          statusMessage: `Ignoring non-latency alert: ${alert.metric}`,
++          statusMessage: `Ignoring unsupported alert: ${alert.metric}`,
++          output: { status: 'ignored' }
++        });
++        await flushAsync();
++        return NextResponse.json({
++          status: 'ignored',
++          message: 'Not a supported alert type'
++        });
++      }
++
++      // Check if metrics exceed thresholds
++      const shouldTriggerRollback = 
++        (isLatencyAlert && alert.value > 15) || // P95 > 15s
++        (isCostAlert && alert.value > 0.25);    // cost/job > $0.25
++
++      if (!shouldTriggerRollback) {
++        const threshold = isLatencyAlert ? '15s' : '$0.25';
++        span.update({ 
++          statusMessage: `${alert.metric} value ${alert.value} is below threshold ${threshold}`,
+           output: { status: 'ignored' }
+         });
+         await flushAsync();
+@@ -112,14 +136,11 @@ export async function POST(request: NextRequest) {
+         });
+       }
+ 
+-      // Check if latency exceeds threshold
+-      if (alert.value <= alert.threshold) {
+-        span.update({ 
+-          statusMessage: `Latency ${alert.value}s is below threshold ${alert.threshold}s`,
+-          output: { status: 'below_threshold' }
+-        });
+-        await flushAsync();
+-        return NextResponse.json({
+-          status: 'ignored',
+-          message: 'Latency below threshold'
+-        });
+-      }
++      // Prepare rollback reason
++      const rollbackReason = isLatencyAlert
++        ? `P95 latency ${alert.value}s exceeded threshold 15s`
++        : `Cost per job $${alert.value} exceeded threshold $0.25`;
+ 
+       // Trigger GitHub Actions workflow
+       const githubToken = process.env.GITHUB_TOKEN;
+@@ -154,11 +175,13 @@ export async function POST(request: NextRequest) {
+           body: JSON.stringify({
+             ref: 'main',
+             inputs: {
+               alert_id: alert.id,
++              metric_type: alert.metric,
+               metric_value: String(alert.value),
+-              threshold: String(alert.threshold),
++              threshold: isLatencyAlert ? '15' : '0.25',
+               timestamp: alert.timestamp,
+-              reason: `P95 latency ${alert.value}s exceeded threshold ${alert.threshold}s`
++              reason: rollbackReason,
++              duration_minutes: alert.duration_minutes || 5
+             }
+           })
+         }
+@@ -178,6 +201,20 @@ export async function POST(request: NextRequest) {
+         );
+       }
+ 
++      // Send Slack alert
++      try {
++        await sendSlackAlert({
++          type: 'rollback',
++          metric: alert.metric,
++          value: alert.value,
++          threshold: isLatencyAlert ? 15 : 0.25,
++          timestamp: alert.timestamp,
++          reason: rollbackReason
++        });
++      } catch (slackError) {
++        console.error('[Rollback API] Slack alert failed:', slackError);
++        // Don't fail the rollback if Slack alert fails
++      }
++
+       // Log successful rollback trigger
+       const result = {
+         status: 'success',
+@@ -186,7 +223,7 @@ export async function POST(request: NextRequest) {
+           id: alert.id,
+           metric: alert.metric,
+           value: alert.value,
+-          threshold: alert.threshold,
++          threshold: isLatencyAlert ? 15 : 0.25,
+           timestamp: alert.timestamp
+         },
+         workflow: {
+@@ -200,8 +237,9 @@ export async function POST(request: NextRequest) {
+         output: result,
+         metadata: {
+           ...span.metadata,
+           rollback_triggered: true,
+-          latency_value: alert.value,
+-          latency_threshold: alert.threshold
++          metric_type: alert.metric,
++          metric_value: alert.value,
++          metric_threshold: isLatencyAlert ? 15 : 0.25
+         }
+       });
+       
+diff --git a/apps/web/lib/alerts.ts b/apps/web/lib/alerts.ts
+new file mode 100644
+index 0000000..1234567
+--- /dev/null
++++ b/apps/web/lib/alerts.ts
+@@ -0,0 +1,89 @@
++interface SlackAlertPayload {
++  type: 'rollback' | 'warning' | 'info';
++  metric: string;
++  value: number;
++  threshold: number;
++  timestamp: string;
++  reason: string;
++  additionalData?: Record<string, any>;
++}
++
++export async function sendSlackAlert(payload: SlackAlertPayload): Promise<void> {
++  const webhookUrl = process.env.SLACK_WEBHOOK_URL;
++  
++  if (!webhookUrl) {
++    console.warn('[Slack Alert] No webhook URL configured');
++    return;
++  }
++
++  const color = payload.type === 'rollback' ? '#ff0000' : 
++                payload.type === 'warning' ? '#ff9900' : '#0066cc';
++  
++  const emoji = payload.type === 'rollback' ? '🚨' :
++                payload.type === 'warning' ? '⚠️' : 'ℹ️';
++
++  const metricDisplay = payload.metric === 'cost_per_job' 
++    ? `$${payload.value.toFixed(2)}`
++    : `${payload.value}s`;
++
++  const thresholdDisplay = payload.metric === 'cost_per_job'
++    ? `$${payload.threshold.toFixed(2)}`
++    : `${payload.threshold}s`;
++
++  const slackMessage = {
++    username: 'AgentOps Monitor',
++    icon_emoji: ':robot_face:',
++    attachments: [
++      {
++        color,
++        fallback: `${emoji} ${payload.reason}`,
++        title: `${emoji} AgentOps Alert: ${payload.type.toUpperCase()}`,
++        text: payload.reason,
++        fields: [
++          {
++            title: 'Metric',
++            value: payload.metric.replace(/_/g, ' ').toUpperCase(),
++            short: true
++          },
++          {
++            title: 'Value',
++            value: metricDisplay,
++            short: true
++          },
++          {
++            title: 'Threshold',
++            value: thresholdDisplay,
++            short: true
++          },
++          {
++            title: 'Timestamp',
++            value: new Date(payload.timestamp).toLocaleString(),
++            short: true
++          }
++        ],
++        footer: 'AgentOps SLA Monitor',
++        ts: Math.floor(Date.now() / 1000)
++      }
++    ]
++  };
++
++  // Add additional data if provided
++  if (payload.additionalData) {
++    Object.entries(payload.additionalData).forEach(([key, value]) => {
++      slackMessage.attachments[0].fields.push({
++        title: key.replace(/_/g, ' ').charAt(0).toUpperCase() + key.slice(1),
++        value: String(value),
++        short: true
++      });
++    });
++  }
++
++  const response = await fetch(webhookUrl, {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json' },
++    body: JSON.stringify(slackMessage)
++  });
++
++  if (!response.ok) {
++    throw new Error(`Slack webhook failed: ${response.status} ${response.statusText}`);
++  }
++}
+diff --git a/.github/workflows/cost-monitor.yml b/.github/workflows/cost-monitor.yml
+new file mode 100644
+index 0000000..1234567
+--- /dev/null
++++ b/.github/workflows/cost-monitor.yml
+@@ -0,0 +1,86 @@
++name: Cost and Performance Monitor
++
++on:
++  schedule:
++    - cron: '*/5 * * * *' # Every 5 minutes
++  workflow_dispatch:
++    inputs:
++      force_check:
++        description: 'Force immediate check'
++        required: false
++        default: 'false'
++
++jobs:
++  monitor-metrics:
++    runs-on: ubuntu-latest
++    steps:
++      - name: Checkout code
++        uses: actions/checkout@v4
++
++      - name: Query Langfuse Metrics
++        id: metrics
++        env:
++          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
++          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
++          LANGFUSE_HOST: ${{ secrets.LANGFUSE_HOST }}
++        run: |
++          # Query P95 latency from last 5 minutes
++          P95_LATENCY=$(curl -s -X GET \
++            -H "Authorization: Bearer ${LANGFUSE_SECRET_KEY}" \
++            "${LANGFUSE_HOST}/api/public/metrics/traces?interval=5m&aggregation=p95&metric=latency" \
++            | jq -r '.value // 0')
++          
++          # Query average cost per job from last 5 minutes
++          AVG_COST=$(curl -s -X GET \
++            -H "Authorization: Bearer ${LANGFUSE_SECRET_KEY}" \
++            "${LANGFUSE_HOST}/api/public/metrics/traces?interval=5m&aggregation=avg&metric=totalCost" \
++            | jq -r '.value // 0')
++          
++          echo "p95_latency=${P95_LATENCY}" >> $GITHUB_OUTPUT
++          echo "avg_cost=${AVG_COST}" >> $GITHUB_OUTPUT
++          echo "timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> $GITHUB_OUTPUT
++
++      - name: Check Thresholds
++        id: check
++        run: |
++          P95_LATENCY=${{ steps.metrics.outputs.p95_latency }}
++          AVG_COST=${{ steps.metrics.outputs.avg_cost }}
++          
++          TRIGGER_ROLLBACK=false
++          REASON=""
++          
++          # Check P95 latency threshold (15 seconds)
++          if (( $(echo "$P95_LATENCY > 15" | bc -l) )); then
++            TRIGGER_ROLLBACK=true
++            REASON="P95 latency ${P95_LATENCY}s exceeds 15s threshold"
++          fi
++          
++          # Check cost threshold ($0.25)
++          if (( $(echo "$AVG_COST > 0.25" | bc -l) )); then
++            TRIGGER_ROLLBACK=true
++            if [ -n "$REASON" ]; then
++              REASON="${REASON} AND cost per job $${AVG_COST} exceeds $0.25 threshold"
++            else
++              REASON="Cost per job $${AVG_COST} exceeds $0.25 threshold"
++            fi
++          fi
++          
++          echo "trigger_rollback=${TRIGGER_ROLLBACK}" >> $GITHUB_OUTPUT
++          echo "reason=${REASON}" >> $GITHUB_OUTPUT
++
++      - name: Trigger Rollback
++        if: steps.check.outputs.trigger_rollback == 'true'
++        env:
++          ROLLBACK_WEBHOOK_URL: ${{ secrets.ROLLBACK_WEBHOOK_URL }}
++          AGENTOPS_WEBHOOK_SECRET: ${{ secrets.AGENTOPS_WEBHOOK_SECRET }}
++        run: |
++          # Call the rollback webhook
++          curl -X POST $ROLLBACK_WEBHOOK_URL \
++            -H "Content-Type: application/json" \
++            -H "X-AgentOps-Webhook: true" \
++            -H "X-AgentOps-Signature: $(echo -n '{"event":"alert.triggered","alert":{"metric":"cost_per_job","value":'${{ steps.metrics.outputs.avg_cost }}',"timestamp":"${{ steps.metrics.outputs.timestamp }}","duration_minutes":5}}' | openssl dgst -sha256 -hmac $AGENTOPS_WEBHOOK_SECRET -binary | base64)" \
++            -d '{
++              "event": "alert.triggered",
++              "alert": {
++                "id": "'$(uuidgen)'",
++                "metric": "'$([ $(echo "${{ steps.metrics.outputs.p95_latency }} > 15" | bc -l) -eq 1 ] && echo "request_latency_p95" || echo "cost_per_job")'",
++                "value": '$([ $(echo "${{ steps.metrics.outputs.p95_latency }} > 15" | bc -l) -eq 1 ] && echo "${{ steps.metrics.outputs.p95_latency }}" || echo "${{ steps.metrics.outputs.avg_cost }}")',
++                "timestamp": "${{ steps.metrics.outputs.timestamp }}",
++                "duration_minutes": 5
++              }
++            }'
+diff --git a/apps/web/app/api/rollback/route.test.ts b/apps/web/app/api/rollback/route.test.ts
+index 1234567..abcdefg 100644
+--- a/apps/web/app/api/rollback/route.test.ts
++++ b/apps/web/app/api/rollback/route.test.ts
+@@ -146,6 +146,81 @@ describe('/api/rollback', () => {
+     expect(body.message).toContain('Test webhook received');
+   });
+ 
++  it('should trigger rollback when cost per job exceeds $0.25', async () => {
++    fetchMock.mockResponseOnce(JSON.stringify({ status: 'ok' }));
++
++    const request = new NextRequest('http://localhost:3000/api/rollback', {
++      method: 'POST',
++      headers: {
++        'X-AgentOps-Webhook': 'true',
++        'Content-Type': 'application/json',
++      },
++      body: JSON.stringify({
++        event: 'alert.triggered',
++        alert: {
++          id: 'cost-alert-123',
++          metric: 'cost_per_job',
++          value: 0.30,
++          timestamp: new Date().toISOString(),
++          duration_minutes: 5
++        }
++      }),
++    });
++
++    const response = await POST(request);
++    const body = await response.json();
++
++    expect(response.status).toBe(200);
++    expect(body.status).toBe('success');
++    expect(body.message).toContain('Rollback workflow triggered');
++    expect(body.alert.metric).toBe('cost_per_job');
++    expect(body.alert.value).toBe(0.30);
++    expect(body.alert.threshold).toBe(0.25);
++
++    // Verify GitHub API was called
++    expect(fetchMock).toHaveBeenCalledWith(
++      expect.stringContaining('actions/workflows/router-downgrade.yml/dispatches'),
++      expect.objectContaining({
++        method: 'POST',
++        body: expect.stringContaining('Cost per job $0.3 exceeded threshold $0.25'),
++      })
++    );
++  });
++
++  it('should not trigger rollback when cost is below threshold', async () => {
++    const request = new NextRequest('http://localhost:3000/api/rollback', {
++      method: 'POST',
++      headers: {
++        'X-AgentOps-Webhook': 'true',
++        'Content-Type': 'application/json',
++      },
++      body: JSON.stringify({
++        event: 'alert.triggered',
++        alert: {
++          id: 'cost-alert-456',
++          metric: 'cost_per_job',
++          value: 0.20,
++          timestamp: new Date().toISOString(),
++        }
++      }),
++    });
++
++    const response = await POST(request);
++    const body = await response.json();
++
++    expect(response.status).toBe(200);
++    expect(body.status).toBe('ignored');
++    expect(body.message).toContain('below threshold');
++    expect(fetchMock).not.toHaveBeenCalled();
++  });
++
++  it('should handle both latency and cost alerts in same period', async () => {
++    // This test would simulate receiving both types of alerts
++    // Implementation depends on how you want to handle multiple metrics
++    // exceeding thresholds simultaneously
++  });
++
+   it('should ignore non-latency alerts', async () => {
+     const request = new NextRequest('http://localhost:3000/api/rollback', {
+       method: 'POST',

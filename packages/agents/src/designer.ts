@@ -2,6 +2,7 @@ import { Annotation } from '@langchain/langgraph';
 import { z } from 'zod';
 import { createClient } from '@supabase/supabase-js';
 import { route } from '@apex-portfolio/shared';
+import { checkPaletteContrast, adjustColorForContrast, getContrastRatio as uiGetContrastRatio } from '@apex-portfolio/ui';
 import axios from 'axios';
 
 // Define schemas
@@ -116,28 +117,6 @@ Include:
 
 Ensure the configuration is production-ready and follows Tailwind best practices.`;
 
-// Helper function to calculate luminance
-function getLuminance(rgb: { r: number; g: number; b: number }): number {
-  const rsRGB = rgb.r / 255;
-  const gsRGB = rgb.g / 255;
-  const bsRGB = rgb.b / 255;
-
-  const r = rsRGB <= 0.03928 ? rsRGB / 12.92 : Math.pow((rsRGB + 0.055) / 1.055, 2.4);
-  const g = gsRGB <= 0.03928 ? gsRGB / 12.92 : Math.pow((gsRGB + 0.055) / 1.055, 2.4);
-  const b = bsRGB <= 0.03928 ? bsRGB / 12.92 : Math.pow((bsRGB + 0.055) / 1.055, 2.4);
-
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-// Helper function to calculate contrast ratio
-export function getContrastRatio(rgb1: { r: number; g: number; b: number }, rgb2: { r: number; g: number; b: number }): number {
-  const lum1 = getLuminance(rgb1);
-  const lum2 = getLuminance(rgb2);
-  const brightest = Math.max(lum1, lum2);
-  const darkest = Math.min(lum1, lum2);
-  return (brightest + 0.05) / (darkest + 0.05);
-}
-
 // Helper function to convert hex to RGB
 export function hexToRgb(hex: string): { r: number; g: number; b: number } {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
@@ -147,6 +126,12 @@ export function hexToRgb(hex: string): { r: number; g: number; b: number } {
     g: parseInt(result[2], 16),
     b: parseInt(result[3], 16)
   };
+}
+
+// Helper function to convert RGB to hex
+export function rgbToHex(rgb: { r: number; g: number; b: number }): string {
+  const toHex = (n: number) => n.toString(16).padStart(2, '0');
+  return `#${toHex(rgb.r)}${toHex(rgb.g)}${toHex(rgb.b)}`;
 }
 
 // Helper function to generate color palette
@@ -251,11 +236,25 @@ Make it production-ready and following Tailwind conventions.`;
   return { theme, tokens, latency };
 }
 
-// Helper function to validate contrast
+// Helper function to validate contrast using UI package utilities
 function validateContrast(palette: ColorPalette): ContrastReport {
-  const pairs: ContrastReport['pairs'] = [];
+  // Convert palette to format expected by UI package
+  const colorPalette: Record<string, string> = {};
+  palette.colors.forEach(color => {
+    colorPalette[color.name] = color.hex;
+    // Also add by usage for easier lookup
+    const usageKey = color.usage.toLowerCase().replace(/\s+/g, '-');
+    colorPalette[usageKey] = color.hex;
+  });
   
-  // Define common text/background pairs
+  // Check palette using UI package function
+  const violations = checkPaletteContrast(colorPalette);
+  
+  // Convert violations to our report format
+  const pairs: ContrastReport['pairs'] = [];
+  const processedPairs = new Set<string>();
+  
+  // Define common text/background pairs to check
   const testPairs = [
     { fg: 'text-primary', bg: 'background', usage: 'Main text on background' },
     { fg: 'text-secondary', bg: 'background', usage: 'Secondary text on background' },
@@ -263,26 +262,43 @@ function validateContrast(palette: ColorPalette): ContrastReport {
     { fg: 'text-primary', bg: 'secondary', usage: 'Text on secondary background' },
     { fg: 'white', bg: 'accent', usage: 'White text on accent (CTAs)' },
   ];
-
-  const colorMap = new Map(palette.colors.map(c => [c.usage.toLowerCase().replace(/\s+/g, '-'), c]));
   
   for (const pair of testPairs) {
-    const fgColor = colorMap.get(pair.fg) || palette.colors.find(c => c.name.toLowerCase() === pair.fg);
-    const bgColor = colorMap.get(pair.bg) || palette.colors.find(c => c.name.toLowerCase() === pair.bg);
+    const fgColor = colorPalette[pair.fg] || colorPalette['#FFFFFF'];
+    const bgColor = colorPalette[pair.bg];
     
     if (fgColor && bgColor) {
-      const ratio = getContrastRatio(fgColor.rgb, bgColor.rgb);
-      pairs.push({
-        foreground: fgColor.hex,
-        background: bgColor.hex,
-        ratio: Math.round(ratio * 100) / 100,
-        wcagAA: ratio >= 4.5,
-        wcagAAA: ratio >= 7.0,
-        usage: pair.usage
-      });
+      const pairKey = `${fgColor}-${bgColor}`;
+      if (!processedPairs.has(pairKey)) {
+        processedPairs.add(pairKey);
+        const ratio = uiGetContrastRatio(fgColor, bgColor);
+        pairs.push({
+          foreground: fgColor,
+          background: bgColor,
+          ratio: Math.round(ratio * 100) / 100,
+          wcagAA: ratio >= 4.5,
+          wcagAAA: ratio >= 7.0,
+          usage: pair.usage
+        });
+      }
     }
   }
-
+  
+  // Add any violations found by the UI package that we didn't already check
+  violations.forEach((violation: any) => {
+    const pairKey = `${violation.colors[0]}-${violation.colors[1]}`;
+    if (!processedPairs.has(pairKey)) {
+      pairs.push({
+        foreground: violation.colors[0],
+        background: violation.colors[1],
+        ratio: violation.ratio,
+        wcagAA: violation.ratio >= 4.5,
+        wcagAAA: violation.ratio >= 7.0,
+        usage: `${violation.pair[0]} on ${violation.pair[1]}`
+      });
+    }
+  });
+  
   const failedPairs = pairs.filter(p => !p.wcagAA).length;
   
   return {
@@ -338,7 +354,7 @@ Make it clean, modern, and suitable for a portfolio website preview.`;
   );
 
   // Download the image
-  const imageUrl = response.data.data[0].url;
+  const imageUrl = (response as any).data.data[0].url;
   const imageResponse = await axios.get(imageUrl, { responseType: 'arraybuffer' });
   const buffer = Buffer.from(imageResponse.data);
 
@@ -390,50 +406,94 @@ export async function designerNode(state: State): Promise<Partial<State>> {
     console.log('[Designer] Validating WCAG contrast...');
     let contrastReport = validateContrast(palette);
     
-    // If contrast fails, regenerate with constraints
+    // If contrast fails, auto-adjust colors using UI package utilities
     if (!contrastReport.overallCompliant) {
-      console.log('[Designer] Contrast validation failed, regenerating with constraints...');
+      console.log('[Designer] Contrast validation failed, auto-adjusting colors...');
       
-      const constraintPrompt = `The previous palette failed WCAG AA contrast requirements. 
-Failed pairs: ${contrastReport.pairs.filter(p => !p.wcagAA).map(p => `${p.usage}: ${p.ratio}:1`).join(', ')}
-
-Generate a new palette ensuring all text/background combinations have at least 4.5:1 contrast ratio.
-Make text colors darker and background colors lighter as needed.`;
-
-      const response = await route(
-        {
-          messages: [
-            { role: 'system', content: DESIGNER_SYSTEM_PROMPT },
-            { role: 'user', content: constraintPrompt }
-          ],
-          temperature: 0.7,
-          max_tokens: 800,
-          response_format: { type: 'json_object' }
-        },
-        {
-          modelHint: 'openai/gpt-4o',
-          timeout: 30000
+      // Create a map for quick color lookup
+      const colorMap = new Map(palette.colors.map(c => [c.name, c]));
+      const usageMap = new Map(palette.colors.map(c => [c.usage.toLowerCase().replace(/\s+/g, '-'), c]));
+      
+      // Auto-adjust failing color pairs
+      contrastReport.pairs.filter(p => !p.wcagAA).forEach(pair => {
+        console.log(`[Designer] Adjusting ${pair.usage} (current ratio: ${pair.ratio}:1)`);
+        
+        // Try to adjust the foreground color first (usually text)
+        const adjustedFg = adjustColorForContrast(pair.foreground, pair.background, 4.5);
+        
+        if (adjustedFg !== pair.foreground) {
+          // Update the color in palette
+          palette.colors.forEach(color => {
+            if (color.hex === pair.foreground) {
+              color.hex = adjustedFg;
+              color.rgb = hexToRgb(adjustedFg);
+              console.log(`[Designer] Adjusted ${color.name} from ${pair.foreground} to ${adjustedFg}`);
+            }
+          });
+        } else {
+          // If foreground adjustment didn't work, try adjusting background
+          const adjustedBg = adjustColorForContrast(pair.background, pair.foreground, 4.5, 'background');
+          
+          if (adjustedBg !== pair.background) {
+            palette.colors.forEach(color => {
+              if (color.hex === pair.background) {
+                color.hex = adjustedBg;
+                color.rgb = hexToRgb(adjustedBg);
+                console.log(`[Designer] Adjusted ${color.name} from ${pair.background} to ${adjustedBg}`);
+              }
+            });
+          }
         }
-      );
-
-      const revisedContent = response.data.choices[0].message?.content || '';
-      const revisedPaletteData = JSON.parse(revisedContent);
-      
-      const revisedPalette = colorPaletteSchema.parse({
-        colors: revisedPaletteData.colors.map((color: any) => ({
-          ...color,
-          rgb: color.rgb || hexToRgb(color.hex)
-        }))
       });
       
-      // Re-validate
-      contrastReport = validateContrast(revisedPalette);
-      totalTokens += response.data.usage?.total_tokens || 0;
-      totalLatency += 1000; // Approximate additional latency
+      // Re-validate after adjustments
+      contrastReport = validateContrast(palette);
       
-      // Use revised palette if better
-      if (contrastReport.failedPairs < validateContrast(palette).failedPairs) {
-        Object.assign(palette, revisedPalette);
+      // If still not compliant, try one more time with AI assistance
+      if (!contrastReport.overallCompliant && contrastReport.failedPairs > 0) {
+        console.log('[Designer] Auto-adjustment incomplete, requesting AI assistance...');
+        
+        const constraintPrompt = `The palette has been auto-adjusted but still has ${contrastReport.failedPairs} failing contrast pairs.
+Current palette: ${JSON.stringify(palette.colors.map(c => ({ name: c.name, hex: c.hex, usage: c.usage })), null, 2)}
+
+Failed pairs after adjustment: ${contrastReport.pairs.filter(p => !p.wcagAA).map(p => `${p.usage}: ${p.ratio}:1`).join(', ')}
+
+Please suggest minor tweaks to fix the remaining contrast issues while maintaining the overall design aesthetic.`;
+
+        const response = await route(
+          {
+            messages: [
+              { role: 'system', content: DESIGNER_SYSTEM_PROMPT },
+              { role: 'user', content: constraintPrompt }
+            ],
+            temperature: 0.5,
+            max_tokens: 800,
+            response_format: { type: 'json_object' }
+          },
+          {
+            modelHint: 'openai/gpt-4o',
+            timeout: 30000
+          }
+        );
+
+        const revisedContent = response.data.choices[0].message?.content || '';
+        const revisedPaletteData = JSON.parse(revisedContent);
+        
+        // Apply only the specific color changes suggested
+        if (revisedPaletteData.colors) {
+          revisedPaletteData.colors.forEach((suggestedColor: any) => {
+            const existingColor = palette.colors.find(c => c.name === suggestedColor.name);
+            if (existingColor && suggestedColor.hex !== existingColor.hex) {
+              existingColor.hex = suggestedColor.hex;
+              existingColor.rgb = hexToRgb(suggestedColor.hex);
+            }
+          });
+        }
+        
+        // Final validation
+        contrastReport = validateContrast(palette);
+        totalTokens += response.data.usage?.total_tokens || 0;
+        totalLatency += 1000;
       }
     }
 
@@ -528,10 +588,10 @@ export async function fetchCopywriterData(jobId: string): Promise<{
   return {
     copywriterId: data.id,
     wizardData: {
-      name: data.strategist_outputs.wizard_inputs.name,
-      headline: data.strategist_outputs.wizard_inputs.headline,
-      style_adjectives: data.strategist_outputs.wizard_inputs.style_adjectives,
-      gpt_response: data.strategist_outputs.wizard_inputs.gpt_response
+      name: (data as any).strategist_outputs.wizard_inputs.name,
+      headline: (data as any).strategist_outputs.wizard_inputs.headline,
+      style_adjectives: (data as any).strategist_outputs.wizard_inputs.style_adjectives,
+      gpt_response: (data as any).strategist_outputs.wizard_inputs.gpt_response
     }
   };
 }

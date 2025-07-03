@@ -1,0 +1,10 @@
+{
+  "extends": "@apex-portfolio/config/typescript/base.json",
+  "include": ["src/**/*"],
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "resolveJsonModule": true,
+    "lib": ["ES2015", "DOM"]
+  }
+}

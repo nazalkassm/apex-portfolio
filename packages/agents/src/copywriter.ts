@@ -1,7 +1,7 @@
 import { Annotation } from '@langchain/langgraph';
 import { z } from 'zod';
 import { createClient } from '@supabase/supabase-js';
-import { route } from '@apex-portfolio/shared';
+import { route, MemoryService } from '@apex-portfolio/shared';
 import type { StrategistOutput } from './strategist';
 
 // Define the critique result schema
@@ -191,12 +191,44 @@ export async function copywriterNode(state: State): Promise<Partial<State>> {
 
     console.log(`[Copywriter] Generating copy for section: ${section}`);
 
+    // Get similar profiles for copy inspiration
+    let similarCopyExamples = '';
+    try {
+      const memoryService = new MemoryService(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_KEY!,
+        process.env.OPENROUTER_API_KEY!
+      );
+
+      // Query for similar profiles
+      const profileText = `${wizardData.name} ${wizardData.headline} ${wizardData.style_adjectives.join(' ')}`;
+      const similarUsers = await memoryService.getSimilarUsersByText(profileText, 0.4, 3);
+      
+      if (similarUsers.length > 0) {
+        // Get copywriter outputs for similar users
+        const { data: similarCopies } = await supabase
+          .from('copywriter_outputs')
+          .select('section_name, final_copy')
+          .in('job_id', similarUsers.map(u => u.user_id))
+          .eq('section_name', section)
+          .limit(2);
+
+        if (similarCopies && similarCopies.length > 0) {
+          similarCopyExamples = `\n\nExamples from similar profiles (for style reference only):
+${similarCopies.map(sc => `- ${sc.final_copy.substring(0, 100)}...`).join('\n')}`;
+        }
+      }
+    } catch (memoryError) {
+      console.log('[Copywriter] Memory service error (non-fatal):', memoryError);
+    }
+
     // Build context from wizard and strategist data
     const context = [
       wizardData.gpt_response?.bio ? `Bio: ${wizardData.gpt_response.bio}` : '',
       wizardData.gpt_response?.tagline ? `Tagline: ${wizardData.gpt_response.tagline}` : '',
       wizardData.gpt_response?.specialties ? `Specialties: ${wizardData.gpt_response.specialties.join(', ')}` : '',
-      `Target SEO keywords: ${strategistOutput.seo_keywords.slice(0, 5).join(', ')}`
+      `Target SEO keywords: ${strategistOutput.seo_keywords.slice(0, 5).join(', ')}`,
+      similarCopyExamples
     ].filter(Boolean).join('\n');
 
     let totalLatency = 0;
@@ -379,10 +411,10 @@ export async function fetchStrategistOutput(jobId: string): Promise<{
       seo_keywords: data.seo_keywords
     },
     wizardData: {
-      name: data.wizard_inputs.name,
-      headline: data.wizard_inputs.headline,
-      style_adjectives: data.wizard_inputs.style_adjectives,
-      gpt_response: data.wizard_inputs.gpt_response
+      name: (data as any).wizard_inputs.name,
+      headline: (data as any).wizard_inputs.headline,
+      style_adjectives: (data as any).wizard_inputs.style_adjectives,
+      gpt_response: (data as any).wizard_inputs.gpt_response
     }
   };
 }

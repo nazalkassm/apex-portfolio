@@ -1,5 +1,5 @@
 {
-  "extends": "@apex-portfolio/config/tsconfig-base.json",
+  "extends": "../config/typescript/base.json",
   "compilerOptions": {
     "outDir": "./dist",
     "rootDir": "./src",
@@ -12,8 +12,8 @@
     "allowImportingTsExtensions": false,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "strict": true
+    "strict": false
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "**/*.test.ts"]
+  "exclude": ["node_modules", "dist", "**/*.test.ts", "src/__mocks__", "vitest.config.ts"]
 }

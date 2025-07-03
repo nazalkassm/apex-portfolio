@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createClient } from '@supabase/supabase-js';
 import axios from 'axios';
+import { MemoryService } from '@apex-portfolio/shared';
 
 // Initialize Supabase client
 const supabase = createClient(
@@ -76,7 +77,15 @@ async function callGPT4o(prompt: string, systemPrompt: string): Promise<GPTRespo
   } catch (error) {
     console.error('OpenRouter API error:', error);
     if (axios.isAxiosError(error)) {
-      throw new Error(`Failed to call GPT-4o: ${error.response?.data?.error?.message || error.message}`);
+      console.error('OpenRouter response:', {
+        status: error.response?.status,
+        data: error.response?.data,
+        headers: error.response?.headers
+      });
+      const errorMessage = error.response?.data?.error?.message || 
+                          error.response?.data?.message || 
+                          error.message;
+      throw new Error(`OpenRouter API failed: ${errorMessage}`);
     }
     throw error;
   }
@@ -157,6 +166,28 @@ export async function POST(request: NextRequest) {
       throw new Error('Failed to store wizard configuration');
     }
 
+    // Save user embedding for personalization
+    try {
+      const memoryService = new MemoryService(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_KEY!,
+        process.env.OPENROUTER_API_KEY!
+      );
+
+      await memoryService.saveUserEmbedding(jobId, {
+        name: validatedInput.name,
+        headline: validatedInput.headline,
+        bio_length: validatedInput.bio_length,
+        style_adjectives: validatedInput.style_adjectives,
+        gpt_response: gptResponse
+      });
+
+      console.log('User embedding saved successfully');
+    } catch (embeddingError) {
+      // Log error but don't fail the request
+      console.error('Failed to save user embedding:', embeddingError);
+    }
+
     // Return success response
     return NextResponse.json({
       job_id: jobId,
@@ -169,6 +200,15 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     console.error('Wizard API error:', error);
+    
+    // Log more details for debugging
+    if (error instanceof Error) {
+      console.error('Error details:', {
+        message: error.message,
+        stack: error.stack,
+        name: error.name
+      });
+    }
 
     // Handle validation errors
     if (error instanceof z.ZodError) {
@@ -181,7 +221,8 @@ export async function POST(request: NextRequest) {
     // Handle other errors
     const message = error instanceof Error ? error.message : 'Internal server error';
     return NextResponse.json({
-      error: message
+      error: message,
+      details: process.env.NODE_ENV === 'development' ? error : undefined
     }, { status: 500 });
   }
 }

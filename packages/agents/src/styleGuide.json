@@ -1,0 +1,161 @@
+{
+  "toneStyles": {
+    "formal": {
+      "description": "Professional, authoritative, and structured communication",
+      "constraints": {
+        "avoidTerms": ["hey", "cool", "awesome", "stuff", "things", "basically", "literally", "obviously"],
+        "requireElements": ["proper grammar", "complete sentences", "professional vocabulary"],
+        "sentenceStructure": {
+          "minLength": 10,
+          "preferComplex": true,
+          "avoidContractions": true
+        },
+        "vocabulary": {
+          "formalityLevel": "high",
+          "technicalAccuracy": "required",
+          "jargonAllowed": true
+        }
+      },
+      "examples": {
+        "good": "I specialize in developing scalable enterprise solutions that enhance operational efficiency.",
+        "bad": "I'm basically into making cool apps that help businesses run better."
+      }
+    },
+    "casual": {
+      "description": "Friendly, approachable, and conversational tone",
+      "constraints": {
+        "avoidTerms": ["hereby", "furthermore", "aforementioned", "pursuant", "notwithstanding"],
+        "requireElements": ["conversational flow", "relatable language", "personal touch"],
+        "sentenceStructure": {
+          "preferShort": true,
+          "contractionsAllowed": true,
+          "fragmentsAllowed": true
+        },
+        "vocabulary": {
+          "formalityLevel": "low",
+          "colloquialismsAllowed": true,
+          "warmth": "high"
+        }
+      },
+      "examples": {
+        "good": "I love building apps that make people's lives easier. Let's create something amazing together!",
+        "bad": "I hereby offer my services in the development of applications pursuant to your requirements."
+      }
+    },
+    "modern": {
+      "description": "Contemporary, forward-thinking, and innovative",
+      "constraints": {
+        "avoidTerms": ["traditional", "old-school", "conventional", "standard", "usual"],
+        "requireElements": ["innovation focus", "future-oriented", "tech-savvy language"],
+        "sentenceStructure": {
+          "dynamic": true,
+          "actionOriented": true
+        },
+        "vocabulary": {
+          "buzzwordsAllowed": "moderate",
+          "innovationTerms": ["cutting-edge", "next-gen", "transformative", "disruptive"],
+          "timeOrientation": "future"
+        }
+      },
+      "examples": {
+        "good": "I architect next-generation solutions that transform how businesses operate in the digital age.",
+        "bad": "I follow traditional development practices to deliver standard business applications."
+      }
+    },
+    "professional": {
+      "description": "Balanced professionalism with approachability",
+      "constraints": {
+        "avoidTerms": ["dude", "gonna", "wanna", "yeah", "nah", "like" ],
+        "requireElements": ["clarity", "competence", "reliability"],
+        "sentenceStructure": {
+          "balanced": true,
+          "clarityFocus": true
+        },
+        "vocabulary": {
+          "formalityLevel": "medium",
+          "precisionRequired": true,
+          "confidenceLevel": "high"
+        }
+      },
+      "examples": {
+        "good": "I deliver robust solutions that drive measurable business results through innovative technology.",
+        "bad": "Yeah, I make apps and like, they're pretty good for business stuff."
+      }
+    },
+    "creative": {
+      "description": "Imaginative, expressive, and unique voice",
+      "constraints": {
+        "avoidTerms": ["standard", "typical", "regular", "normal", "ordinary"],
+        "requireElements": ["originality", "vivid language", "personality"],
+        "sentenceStructure": {
+          "varied": true,
+          "expressiveAllowed": true,
+          "metaphorsEncouraged": true
+        },
+        "vocabulary": {
+          "descriptiveLevel": "high",
+          "creativeLicense": true,
+          "emotionalResonance": "encouraged"
+        }
+      },
+      "examples": {
+        "good": "I craft digital experiences that spark joy and transform ideas into living, breathing applications.",
+        "bad": "I develop standard applications according to typical requirements and specifications."
+      }
+    },
+    "minimalist": {
+      "description": "Clean, concise, and to the point",
+      "constraints": {
+        "avoidTerms": ["very", "really", "actually", "basically", "essentially", "numerous", "various"],
+        "requireElements": ["brevity", "precision", "simplicity"],
+        "sentenceStructure": {
+          "maxWordsPerSentence": 15,
+          "avoidRedundancy": true,
+          "preferActive": true
+        },
+        "vocabulary": {
+          "simplicityFocus": true,
+          "avoidAdverbs": true,
+          "concreteOnly": true
+        }
+      },
+      "examples": {
+        "good": "I build clean, fast applications. Simple solutions to complex problems.",
+        "bad": "I essentially create various types of really amazing applications that solve numerous different problems."
+      }
+    }
+  },
+  "styleAdjectives": {
+    "modern": ["modern", "contemporary", "current", "cutting-edge", "innovative"],
+    "professional": ["professional", "corporate", "business", "formal", "serious"],
+    "casual": ["casual", "friendly", "approachable", "relaxed", "conversational"],
+    "creative": ["creative", "artistic", "imaginative", "expressive", "unique"],
+    "minimalist": ["minimalist", "minimal", "clean", "simple", "streamlined"],
+    "bold": ["bold", "confident", "assertive", "dynamic", "impactful"],
+    "elegant": ["elegant", "sophisticated", "refined", "graceful", "polished"],
+    "playful": ["playful", "fun", "energetic", "vibrant", "lively"]
+  },
+  "riskThresholds": {
+    "rewriteTrigger": 0.15,
+    "warningLevel": 0.3,
+    "criticalLevel": 0.5
+  },
+  "evaluationCriteria": {
+    "toneConsistency": {
+      "weight": 0.4,
+      "description": "How well the content matches the selected tone style"
+    },
+    "vocabularyAlignment": {
+      "weight": 0.3,
+      "description": "Use of appropriate vocabulary for the style"
+    },
+    "structuralCompliance": {
+      "weight": 0.2,
+      "description": "Adherence to sentence structure guidelines"
+    },
+    "brandVoice": {
+      "weight": 0.1,
+      "description": "Consistency with overall brand personality"
+    }
+  }
+}

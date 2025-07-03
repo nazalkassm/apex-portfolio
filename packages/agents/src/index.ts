@@ -1,33 +1,60 @@
-export * from './strategist.js';
-export * from './copywriter.js';
-export * from './designer.js';
-
-// Re-export key functions for convenience
-export { 
-  strategistNode,
-  runStrategistAnalysis,
-  fetchWizardData,
-  StrategistState,
-  strategistOutputSchema
+// Export types and schemas
+export {
+  strategistOutputSchema,
+  type StrategistOutput
 } from './strategist.js';
 
 export {
-  copywriterNode,
-  processAllSections,
-  runCopywriterForAllSections,
-  fetchStrategistOutput,
-  CopywriterState,
-  critiqueResultSchema
+  critiqueResultSchema,
+  type CritiqueResult
 } from './copywriter.js';
 
 export {
-  designerNode,
-  runDesigner,
-  fetchCopywriterData,
-  DesignerState,
   colorPaletteSchema,
   tailwindThemeSchema,
   contrastReportSchema,
-  getContrastRatio,
-  hexToRgb
+  type ColorPalette,
+  type TailwindTheme,
+  type ContrastReport,
+  hexToRgb,
+  rgbToHex
 } from './designer.js';
+
+export * from './image_gen.js';
+export * from './withToneGuard.js';
+
+// Export state types with unique names
+export { 
+  StrategistState,
+  type State as StrategistStateType,
+  strategistNode,
+  runStrategistAnalysis,
+  fetchWizardData
+} from './strategist.js';
+
+export {
+  CopywriterState,
+  type State as CopywriterStateType,
+  copywriterNode,
+  processAllSections,
+  runCopywriterForAllSections,
+  fetchStrategistOutput
+} from './copywriter.js';
+
+export {
+  DesignerState,
+  type State as DesignerStateType,
+  designerNode,
+  runDesigner,
+  fetchCopywriterData
+} from './designer.js';
+
+export {
+  generateHeroImage,
+  ImageGenerationProvider,
+  ImageGenerationConfig,
+  ImageGenerationResult,
+  OpenAIProvider,
+  RunPodProvider,
+  ImageGenerationFactory
+} from './image_gen.js';

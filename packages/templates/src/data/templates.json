@@ -1,0 +1,135 @@
+{
+  "version": "1.0.0",
+  "templates": [
+    {
+      "id": "minimal-developer",
+      "name": "Minimal Developer",
+      "description": "Clean, minimalist portfolio perfect for software developers and engineers",
+      "category": "developer",
+      "tags": ["minimal", "clean", "developer", "engineer", "tech"],
+      "coverImage": "/templates/minimal-developer/cover.jpg",
+      "previewUrl": "/templates/preview/minimal-developer",
+      "priceCents": 0,
+      "isPremium": false,
+      "features": [
+        "Project showcase grid",
+        "Code snippet highlighting",
+        "GitHub integration ready",
+        "Dark mode support"
+      ],
+      "colorScheme": {
+        "primary": "#0F172A",
+        "secondary": "#1E293B",
+        "accent": "#3B82F6"
+      },
+      "fonts": {
+        "heading": "Inter",
+        "body": "Inter"
+      }
+    },
+    {
+      "id": "creative-photographer",
+      "name": "Creative Photographer",
+      "description": "Stunning visual portfolio designed for photographers and visual artists",
+      "category": "photographer",
+      "tags": ["photography", "visual", "gallery", "portfolio", "creative"],
+      "coverImage": "/templates/creative-photographer/cover.jpg",
+      "previewUrl": "/templates/preview/creative-photographer",
+      "priceCents": 2900,
+      "isPremium": true,
+      "features": [
+        "Full-screen image gallery",
+        "Masonry grid layout",
+        "Image zoom and lightbox",
+        "Client galleries with password protection"
+      ],
+      "colorScheme": {
+        "primary": "#000000",
+        "secondary": "#FFFFFF",
+        "accent": "#DC2626"
+      },
+      "fonts": {
+        "heading": "Playfair Display",
+        "body": "Lato"
+      }
+    },
+    {
+      "id": "modern-designer",
+      "name": "Modern Designer",
+      "description": "Bold and contemporary portfolio for UI/UX designers and creatives",
+      "category": "designer",
+      "tags": ["design", "ui", "ux", "creative", "modern"],
+      "coverImage": "/templates/modern-designer/cover.jpg",
+      "previewUrl": "/templates/preview/modern-designer",
+      "priceCents": 3900,
+      "isPremium": true,
+      "features": [
+        "Case study templates",
+        "Interactive prototypes showcase",
+        "Animated transitions",
+        "Dribbble & Behance integration"
+      ],
+      "colorScheme": {
+        "primary": "#7C3AED",
+        "secondary": "#F3F4F6",
+        "accent": "#F59E0B"
+      },
+      "fonts": {
+        "heading": "Poppins",
+        "body": "Inter"
+      }
+    },
+    {
+      "id": "startup-founder",
+      "name": "Startup Founder",
+      "description": "Professional portfolio for entrepreneurs and business leaders",
+      "category": "business",
+      "tags": ["startup", "entrepreneur", "business", "professional", "corporate"],
+      "coverImage": "/templates/startup-founder/cover.jpg",
+      "previewUrl": "/templates/preview/startup-founder",
+      "priceCents": 0,
+      "isPremium": false,
+      "features": [
+        "Company timeline",
+        "Achievement highlights",
+        "Press mentions section",
+        "Contact form integration"
+      ],
+      "colorScheme": {
+        "primary": "#059669",
+        "secondary": "#F9FAFB",
+        "accent": "#2563EB"
+      },
+      "fonts": {
+        "heading": "Montserrat",
+        "body": "Open Sans"
+      }
+    },
+    {
+      "id": "content-creator",
+      "name": "Content Creator",
+      "description": "Vibrant portfolio for influencers, bloggers, and content creators",
+      "category": "creator",
+      "tags": ["content", "creator", "influencer", "social", "blog"],
+      "coverImage": "/templates/content-creator/cover.jpg",
+      "previewUrl": "/templates/preview/content-creator",
+      "priceCents": 4900,
+      "isPremium": true,
+      "features": [
+        "Social media feed integration",
+        "Newsletter signup",
+        "Video showcase section",
+        "Sponsorship showcase"
+      ],
+      "colorScheme": {
+        "primary": "#EC4899",
+        "secondary": "#FEF3C7",
+        "accent": "#8B5CF6"
+      },
+      "fonts": {
+        "heading": "Raleway",
+        "body": "Nunito"
+      }
+    }
+  ]
+}

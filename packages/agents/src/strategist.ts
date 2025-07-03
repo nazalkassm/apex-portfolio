@@ -1,7 +1,7 @@
 import { Annotation } from '@langchain/langgraph';
 import { z } from 'zod';
 import { createClient } from '@supabase/supabase-js';
-import { route } from '@apex-portfolio/shared';
+import { route, MemoryService } from '@apex-portfolio/shared';
 
 // Define the output schema using Zod
 export const strategistOutputSchema = z.object({
@@ -78,6 +78,43 @@ export async function strategistNode(state: State): Promise<Partial<State>> {
       throw new Error('Missing wizard data in state');
     }
 
+    // Get similar user profiles for personalization
+    let similarProfilesContext = '';
+    try {
+      const memoryService = new MemoryService(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_KEY!,
+        process.env.OPENROUTER_API_KEY!
+      );
+
+      // Query for similar profiles
+      const { data: similarProfiles } = await supabase
+        .from('wizard_inputs')
+        .select('job_id, name, headline, style_adjectives, gpt_response')
+        .neq('job_id', state.jobId)
+        .order('created_at', { ascending: false })
+        .limit(5);
+
+      if (similarProfiles && similarProfiles.length > 0) {
+        // Get embeddings for similarity check
+        const profileText = `${state.wizardData.name} ${state.wizardData.headline} ${state.wizardData.style_adjectives.join(' ')}`;
+        const similarUsers = await memoryService.getSimilarUsersByText(profileText, 0.4, 3);
+        
+        if (similarUsers.length > 0) {
+          const relevantProfiles = similarProfiles.filter(p => 
+            similarUsers.some(su => su.user_id === p.job_id)
+          );
+          
+          if (relevantProfiles.length > 0) {
+            similarProfilesContext = `\n\nSimilar successful portfolios for inspiration:
+${relevantProfiles.map(p => `- ${p.headline}: Style: ${p.style_adjectives.join(', ')}`).join('\n')}`;
+          }
+        }
+      }
+    } catch (memoryError) {
+      console.log('[Strategist] Memory service error (non-fatal):', memoryError);
+    }
+
     const { name, headline, style_adjectives, gpt_response } = state.wizardData;
     
     // Construct the prompt
@@ -88,7 +125,7 @@ Professional Headline: ${headline}
 Style Preferences: ${style_adjectives.join(', ')}
 ${gpt_response?.bio ? `Bio: ${gpt_response.bio}` : ''}
 ${gpt_response?.specialties ? `Specialties: ${gpt_response.specialties.join(', ')}` : ''}
-${gpt_response?.keywords ? `Initial Keywords: ${gpt_response.keywords.join(', ')}` : ''}
+${gpt_response?.keywords ? `Initial Keywords: ${gpt_response.keywords.join(', ')}` : ''}${similarProfilesContext}
 
 Generate an optimal site map with sections and the top 10 SEO keywords for maximum visibility.`;
 
