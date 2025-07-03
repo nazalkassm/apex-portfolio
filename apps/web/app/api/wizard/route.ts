@@ -95,8 +95,13 @@ async function getActivePrompt(promptName: string, supabase: any) {
     .limit(1)
     .single();
 
-  if (error || !data) {
-    throw new Error(`Failed to fetch prompt: ${error?.message || 'Prompt not found'}`);
+  if (error) {
+    console.error('Database error fetching prompt:', error);
+    throw new Error(`Database error: ${error.message}. Make sure the prompts table exists and has data.`);
+  }
+  
+  if (!data) {
+    throw new Error(`No active prompt found with name '${promptName}'. Please ensure the prompts table is populated with the portfolio_wizard prompt.`);
   }
 
   return data;
@@ -120,8 +125,13 @@ export async function POST(request: NextRequest) {
     const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     if (!supabaseUrl || !supabaseKey) {
+      console.error('Missing Supabase configuration:', {
+        url: supabaseUrl ? 'SET' : 'NOT SET',
+        key: supabaseKey ? 'SET' : 'NOT SET',
+        envKeys: Object.keys(process.env).filter(k => k.includes('SUPABASE'))
+      });
       return NextResponse.json(
-        { error: 'Server configuration error' },
+        { error: 'Server configuration error - missing Supabase credentials' },
         { status: 500 }
       );
     }
@@ -135,7 +145,9 @@ export async function POST(request: NextRequest) {
     const jobId = crypto.randomUUID();
 
     // Get the active prompt template
+    console.log('Fetching portfolio_wizard prompt from database...');
     const promptData = await getActivePrompt('portfolio_wizard', supabase);
+    console.log('Prompt fetched successfully:', { version: promptData.version });
 
     // Interpolate the prompt with user inputs
     const interpolatedPrompt = interpolatePrompt(promptData.content, {
@@ -245,8 +257,13 @@ export async function GET(request: NextRequest) {
     const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     if (!supabaseUrl || !supabaseKey) {
+      console.error('Missing Supabase configuration:', {
+        url: supabaseUrl ? 'SET' : 'NOT SET',
+        key: supabaseKey ? 'SET' : 'NOT SET',
+        envKeys: Object.keys(process.env).filter(k => k.includes('SUPABASE'))
+      });
       return NextResponse.json(
-        { error: 'Server configuration error' },
+        { error: 'Server configuration error - missing Supabase credentials' },
         { status: 500 }
       );
     }
