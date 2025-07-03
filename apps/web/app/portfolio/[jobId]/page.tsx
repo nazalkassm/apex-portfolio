@@ -1,6 +1,6 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { supabase } from '@/lib/supabase-client';
+import { createClient } from '@supabase/supabase-js';
 import SeoHead from '@/components/seo/SeoHead';
 import type { SeoMetaProps } from '@/components/seo/SeoHead';
 
@@ -12,6 +12,18 @@ interface PortfolioPageProps {
 
 // Generate dynamic metadata for SEO
 export async function generateMetadata({ params }: PortfolioPageProps): Promise<Metadata> {
+  // Initialize Supabase client
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return {
+      title: 'Portfolio',
+      description: 'Portfolio page',
+    };
+  }
+  
+  const supabase = createClient(supabaseUrl, supabaseAnonKey);
   
   // Fetch portfolio data including OG metadata
   const { data: job } = await supabase
@@ -91,6 +103,15 @@ export async function generateMetadata({ params }: PortfolioPageProps): Promise<
 }
 
 export default async function PortfolioPage({ params }: PortfolioPageProps) {
+  // Initialize Supabase client
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  
+  if (!supabaseUrl || !supabaseAnonKey) {
+    notFound();
+  }
+  
+  const supabase = createClient(supabaseUrl, supabaseAnonKey);
   
   // Fetch complete portfolio data
   const { data: job, error } = await supabase
