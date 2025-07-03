@@ -51,7 +51,7 @@ The wizard API is failing because the `prompts` table in your Supabase database 
    ```
 
 4. **Verify your environment variables in Vercel:**
-   - Make sure you have `SUPABASE_SERVICE_KEY` (not `SUPABASE_SERVICE_ROLE_KEY`)
+   - Make sure you have `SUPABASE_SERVICE_ROLE_KEY` set
    - The key should be your Supabase service role key, not the anon key
 
 5. **Check Vercel Logs**
