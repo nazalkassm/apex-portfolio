@@ -27,13 +27,17 @@ export async function generateMetadata({ params }: PortfolioPageProps): Promise<
   
   // Fetch portfolio data including OG metadata
   const { data: job } = await supabase
-    .from('wizard_jobs')
+    .from('wizard_inputs')
     .select(`
-      wizard_inputs(name, headline, bio_length, industry, style_adjectives),
-      strategist_outputs(sections, seo_keywords),
-      copywriter_outputs(section_copy)
+      job_id,
+      name,
+      headline,
+      bio_length,
+      style_adjectives,
+      strategist_outputs!strategist_outputs_job_id_fkey(sections, seo_keywords),
+      copywriter_outputs!copywriter_outputs_job_id_fkey(section_copy)
     `)
-    .eq('id', params.jobId)
+    .eq('job_id', params.jobId)
     .single();
 
   if (!job) {
@@ -52,14 +56,13 @@ export async function generateMetadata({ params }: PortfolioPageProps): Promise<
     .limit(1)
     .single();
 
-  const { wizard_inputs, strategist_outputs, copywriter_outputs } = job;
+  const { strategist_outputs, copywriter_outputs } = job;
   // Handle both array and object responses from Supabase joins
-  const wizardData = Array.isArray(wizard_inputs) ? wizard_inputs[0] : wizard_inputs;
   const strategistData = Array.isArray(strategist_outputs) ? strategist_outputs[0] : strategist_outputs;
   const copywriterData = Array.isArray(copywriter_outputs) ? copywriter_outputs[0] : copywriter_outputs;
   
-  const name = wizardData?.name || 'Portfolio';
-  const headline = wizardData?.headline || '';
+  const name = job?.name || 'Portfolio';
+  const headline = job?.headline || '';
   const keywords = strategistData?.seo_keywords || [];
   
   // Use OG data if available, otherwise fall back to generated values
@@ -113,37 +116,55 @@ export default async function PortfolioPage({ params }: PortfolioPageProps) {
   
   const supabase = createClient(supabaseUrl, supabaseAnonKey);
   
-  // Fetch complete portfolio data
-  const { data: job, error } = await supabase
-    .from('wizard_jobs')
-    .select(`
-      id,
-      created_at,
-      wizard_inputs(name, headline, bio_length, industry, style_adjectives),
-      strategist_outputs(sections, seo_keywords),
-      copywriter_outputs(section_copy),
-      designer_outputs(color_palette, typography, layout_recommendations)
-    `)
-    .eq('id', params.jobId)
+  // Fetch portfolio data from wizard_inputs
+  const { data: wizardData, error } = await supabase
+    .from('wizard_inputs')
+    .select('*')
+    .eq('job_id', params.jobId)
     .single();
 
-  if (error || !job) {
+  if (error || !wizardData) {
     notFound();
   }
 
-  const { wizard_inputs, strategist_outputs, copywriter_outputs, designer_outputs } = job;
+  // Fetch related data from other tables
+  const [strategistResponse, copywriterResponse, designerResponse] = await Promise.all([
+    supabase
+      .from('strategist_outputs')
+      .select('sections, seo_keywords')
+      .eq('job_id', params.jobId)
+      .single(),
+    supabase
+      .from('copywriter_outputs')
+      .select('section_copy')
+      .eq('job_id', params.jobId)
+      .single(),
+    supabase
+      .from('designer_outputs')
+      .select('color_palette, typography, layout_recommendations')
+      .eq('job_id', params.jobId)
+      .single()
+  ]);
+
+  const job = {
+    ...wizardData,
+    strategist_outputs: strategistResponse.data,
+    copywriter_outputs: copywriterResponse.data,
+    designer_outputs: designerResponse.data
+  };
+
+  const { strategist_outputs, copywriter_outputs, designer_outputs } = job;
   
   // Handle both array and object responses from Supabase joins
-  const wizardData = Array.isArray(wizard_inputs) ? wizard_inputs[0] : wizard_inputs;
   const strategistData = Array.isArray(strategist_outputs) ? strategist_outputs[0] : strategist_outputs;
   const copywriterData = Array.isArray(copywriter_outputs) ? copywriter_outputs[0] : copywriter_outputs;
   const designerData = Array.isArray(designer_outputs) ? designer_outputs[0] : designer_outputs;
   
   // Extract portfolio data
-  const name = wizardData?.name || 'Portfolio';
-  const headline = wizardData?.headline || '';
-  const industry = wizardData?.industry || '';
-  const styleAdjectives = wizardData?.style_adjectives || [];
+  const name = job?.name || 'Portfolio';
+  const headline = job?.headline || '';
+  const industry = '';
+  const styleAdjectives = job?.style_adjectives || [];
   const sections = strategistData?.sections || [];
   const seoKeywords = strategistData?.seo_keywords || [];
   const sectionCopy = copywriterData?.section_copy || [];

@@ -172,7 +172,7 @@ export async function POST(request: NextRequest) {
         headline: validatedInput.headline,
         bio_length: validatedInput.bio_length,
         style_adjectives: validatedInput.style_adjectives,
-        prompt_version: promptData.version,
+        prompt_version: String(promptData.version),
         gpt_response: gptResponse
       }])
       .select()

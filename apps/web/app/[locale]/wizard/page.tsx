@@ -31,11 +31,12 @@ export default function WizardPage() {
         }),
       });
 
-      if (!response.ok) {
-        throw new Error('Failed to generate portfolio');
-      }
-
       const data = await response.json();
+      
+      if (!response.ok) {
+        console.error('API Error:', data);
+        throw new Error(data.error || 'Failed to generate portfolio');
+      }
       
       // Redirect to a results page or show the generated portfolio
       router.push(`/wizard/results?job_id=${data.job_id}`);
