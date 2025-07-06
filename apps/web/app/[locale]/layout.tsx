@@ -31,7 +31,11 @@ export default async function LocaleLayout({
 
   return (
     <html lang={locale}>
-      <head>
+      <body className={inter.className}>
+        <NextIntlClientProvider locale={locale} messages={messages}>
+          {children}
+          <Analytics />
+        </NextIntlClientProvider>
         {gaId && (
           <>
             <Script
@@ -54,12 +58,6 @@ export default async function LocaleLayout({
             />
           </>
         )}
-      </head>
-      <body className={inter.className}>
-        <NextIntlClientProvider locale={locale} messages={messages}>
-          {children}
-          <Analytics />
-        </NextIntlClientProvider>
       </body>
     </html>
   )
