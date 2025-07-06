@@ -11,14 +11,17 @@ interface SimilarUser {
 export class MemoryService {
   private supabase;
   private openrouterApiKey: string;
+  private siteUrl: string;
 
   constructor(
     supabaseUrl: string,
     supabaseServiceKey: string,
-    openrouterApiKey: string
+    openrouterApiKey: string,
+    siteUrl: string = 'http://localhost:3000'
   ) {
     this.supabase = createClient(supabaseUrl, supabaseServiceKey);
     this.openrouterApiKey = openrouterApiKey;
+    this.siteUrl = siteUrl;
   }
 
   /**
@@ -36,7 +39,7 @@ export class MemoryService {
           headers: {
             'Authorization': `Bearer ${this.openrouterApiKey}`,
             'Content-Type': 'application/json',
-            'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
+            'HTTP-Referer': this.siteUrl,
             'X-Title': 'Apex Portfolio Memory',
           },
         }

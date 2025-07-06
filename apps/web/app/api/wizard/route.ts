@@ -36,6 +36,9 @@ async function callGPT4o(prompt: string, systemPrompt: string): Promise<GPTRespo
   }
 
   try {
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+    console.log('Calling OpenRouter with site URL:', siteUrl);
+    
     const response = await axios.post(
       'https://openrouter.ai/api/v1/chat/completions',
       {
@@ -58,7 +61,7 @@ async function callGPT4o(prompt: string, systemPrompt: string): Promise<GPTRespo
         headers: {
           'Authorization': `Bearer ${openrouterApiKey}`,
           'Content-Type': 'application/json',
-          'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
+          'HTTP-Referer': siteUrl,
           'X-Title': 'Apex Portfolio Wizard'
         },
         timeout: 30000
@@ -196,16 +199,20 @@ export async function POST(request: NextRequest) {
         throw new Error('OpenRouter API key not configured');
       }
       
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+      
       const memoryService = new MemoryService(
         supabaseUrl,
         supabaseKey,
-        openRouterKey
+        openRouterKey,
+        siteUrl
       );
 
       console.log('Initializing MemoryService with:', {
         supabaseUrl: supabaseUrl ? 'SET' : 'NOT SET',
         hasServiceKey: !!supabaseKey,
-        hasOpenRouterKey: !!openRouterKey
+        hasOpenRouterKey: !!openRouterKey,
+        siteUrl: siteUrl
       });
 
       await memoryService.saveUserEmbedding(jobId, {
