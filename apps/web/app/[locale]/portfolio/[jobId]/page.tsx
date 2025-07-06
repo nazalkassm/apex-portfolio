@@ -1,8 +1,6 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
-import SeoHead from '@/components/seo/SeoHead';
-import type { SeoMetaProps } from '@/components/seo/SeoHead';
 
 interface PortfolioPageProps {
   params: {
@@ -168,38 +166,13 @@ export default async function PortfolioPage({ params }: PortfolioPageProps) {
   const sections = strategistData?.sections || [];
   const seoKeywords = strategistData?.seo_keywords || [];
   const sectionCopy = copywriterData?.section_copy || [];
-  
-  // Build SEO meta props
-  const seoMeta: SeoMetaProps = {
-    title: `${name} - ${headline}`,
-    description: sectionCopy.find((s: any) => s.section === 'About')?.content?.substring(0, 160) || headline,
-    keywords: seoKeywords,
-    canonicalUrl: `${process.env.NEXT_PUBLIC_APP_URL}/portfolio/${params.jobId}`,
-    ogTitle: `${name} - ${headline}`,
-    ogDescription: `${headline} | ${industry} Professional`,
-    ogUrl: `${process.env.NEXT_PUBLIC_APP_URL}/portfolio/${params.jobId}`,
-    structuredData: {
-      '@context': 'https://schema.org',
-      '@type': 'Person',
-      name: name,
-      jobTitle: headline,
-      description: sectionCopy.find((s: any) => s.section === 'About')?.content,
-      knowsAbout: seoKeywords,
-    },
-  };
 
   // Apply design tokens if available
   const colorPalette = designerData?.color_palette || {};
   const typography = designerData?.typography || {};
 
   return (
-    <>
-      <SeoHead 
-        meta={seoMeta} 
-        gaTrackingId={process.env.NEXT_PUBLIC_GA_TRACKING_ID || ''}
-      />
-      
-      <div className="min-h-screen" style={{
+    <div className="min-h-screen" style={{
         backgroundColor: colorPalette.background || '#ffffff',
         color: colorPalette.text || '#000000',
       }}>
@@ -292,6 +265,5 @@ export default async function PortfolioPage({ params }: PortfolioPageProps) {
           </div>
         </footer>
       </div>
-    </>
   );
 }
