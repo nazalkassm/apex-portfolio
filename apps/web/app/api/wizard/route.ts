@@ -151,9 +151,21 @@ export async function POST(request: NextRequest) {
     try {
       new URL(supabaseUrl);
     } catch (urlError) {
-      console.error('[Wizard API] Invalid Supabase URL:', supabaseUrl);
+      console.error('[Wizard API] Invalid Supabase URL:', {
+        url: supabaseUrl,
+        error: urlError,
+        type: typeof supabaseUrl,
+        length: supabaseUrl?.length
+      });
       return NextResponse.json(
-        { error: 'Invalid Supabase URL configuration' },
+        { 
+          error: 'Invalid Supabase URL configuration',
+          debug: {
+            message: 'The Supabase URL is not a valid URL',
+            currentValue: supabaseUrl?.substring(0, 50) + '...',
+            hint: 'Check that NEXT_PUBLIC_SUPABASE_URL in Vercel is a valid URL starting with https://'
+          }
+        },
         { status: 500 }
       );
     }
