@@ -28,8 +28,12 @@ export default function ResultsContent() {
           throw new Error('Failed to fetch portfolio data');
         }
 
-        const data = await response.json();
-        setPortfolioData(data);
+        const result = await response.json();
+        if (result.status === 'success' && result.data) {
+          setPortfolioData(result.data);
+        } else {
+          throw new Error('Invalid response format');
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'An error occurred');
       } finally {
@@ -91,10 +95,10 @@ export default function ResultsContent() {
               <h2 className="text-xl font-semibold text-gray-800 mb-2">Portfolio Details</h2>
               <div className="bg-gray-50 rounded p-4">
                 <p className="text-gray-600">
-                  <span className="font-medium">Name:</span> {portfolioData.wizard_inputs?.name}
+                  <span className="font-medium">Name:</span> {portfolioData.name || 'Not provided'}
                 </p>
                 <p className="text-gray-600 mt-2">
-                  <span className="font-medium">Headline:</span> {portfolioData.wizard_inputs?.headline}
+                  <span className="font-medium">Headline:</span> {portfolioData.headline || 'Not provided'}
                 </p>
               </div>
             </div>
@@ -145,12 +149,12 @@ export default function ResultsContent() {
 
             <div className="pt-6 border-t border-gray-200">
               <div className="flex flex-col sm:flex-row gap-4">
-                <Link
+                <a
                   href={`/${locale}/portfolio/${jobId}`}
-                  className="flex-1 text-center bg-indigo-600 text-white py-3 px-4 rounded-md hover:bg-indigo-700 transition duration-150"
+                  className="flex-1 text-center bg-indigo-600 text-white py-3 px-4 rounded-md hover:bg-indigo-700 transition duration-150 inline-block"
                 >
                   View Portfolio
-                </Link>
+                </a>
                 <Link
                   href={`/${locale}/dashboard`}
                   className="flex-1 text-center bg-gray-200 text-gray-800 py-3 px-4 rounded-md hover:bg-gray-300 transition duration-150"
