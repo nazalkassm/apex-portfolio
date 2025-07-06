@@ -34,7 +34,13 @@ export default function WizardPage() {
       const data = await response.json();
       
       if (!response.ok) {
-        console.error('API Error:', data);
+        console.error('API Error Full Response:', data);
+        
+        // Handle URL configuration error specially
+        if (data.debug?.hint) {
+          throw new Error(`${data.error}\n\n${data.debug.hint}`);
+        }
+        
         throw new Error(data.error || 'Failed to generate portfolio');
       }
       
@@ -79,8 +85,9 @@ export default function WizardPage() {
         
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           {error && (
-            <div className="rounded-md bg-red-50 p-4">
-              <p className="text-sm text-red-800">{error}</p>
+            <div className="rounded-md bg-red-50 p-4 border border-red-200">
+              <h3 className="text-sm font-medium text-red-800 mb-1">Error</h3>
+              <p className="text-sm text-red-700 whitespace-pre-line">{error}</p>
             </div>
           )}
 

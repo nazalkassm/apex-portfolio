@@ -122,10 +122,18 @@ function interpolatePrompt(template: string, variables: Record<string, any>): st
 }
 
 export async function POST(request: NextRequest) {
+  console.log('[Wizard API] POST request received');
+  
   try {
     // Initialize Supabase client
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    console.log('[Wizard API] Environment check:', {
+      hasSupabaseUrl: !!supabaseUrl,
+      hasSiteUrl: !!process.env.NEXT_PUBLIC_SITE_URL,
+      siteUrl: process.env.NEXT_PUBLIC_SITE_URL || 'NOT SET'
+    });
 
     if (!supabaseUrl || !supabaseKey) {
       console.error('Missing Supabase configuration:', {
@@ -139,9 +147,40 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const supabase = createClient(supabaseUrl, supabaseKey);
+    // Validate Supabase URL format
+    try {
+      new URL(supabaseUrl);
+    } catch (urlError) {
+      console.error('[Wizard API] Invalid Supabase URL:', supabaseUrl);
+      return NextResponse.json(
+        { error: 'Invalid Supabase URL configuration' },
+        { status: 500 }
+      );
+    }
+
+    let supabase;
+    try {
+      supabase = createClient(supabaseUrl, supabaseKey);
+    } catch (clientError) {
+      console.error('[Wizard API] Failed to create Supabase client:', clientError);
+      return NextResponse.json(
+        { error: 'Failed to initialize database client' },
+        { status: 500 }
+      );
+    }
+    
     // Parse and validate input
-    const body = await request.json();
+    let body;
+    try {
+      body = await request.json();
+    } catch (parseError) {
+      console.error('[Wizard API] Failed to parse request body:', parseError);
+      return NextResponse.json(
+        { error: 'Invalid request body' },
+        { status: 400 }
+      );
+    }
+    
     const validatedInput = wizardInputSchema.parse(body);
 
     // Generate job ID
@@ -257,6 +296,23 @@ export async function POST(request: NextRequest) {
         error: 'Validation error',
         details: error.errors
       }, { status: 400 });
+    }
+
+    // Check for specific URL errors
+    if (error instanceof Error && error.message === 'Invalid URL') {
+      console.error('[Wizard API] Invalid URL error caught. This usually means:');
+      console.error('1. NEXT_PUBLIC_SITE_URL is not set in Vercel environment variables');
+      console.error('2. Or the URL value is malformed');
+      console.error('Current NEXT_PUBLIC_SITE_URL:', process.env.NEXT_PUBLIC_SITE_URL || 'NOT SET');
+      
+      return NextResponse.json({
+        error: 'Invalid URL configuration. Please ensure NEXT_PUBLIC_SITE_URL is set in environment variables.',
+        debug: {
+          message: 'The site URL is not properly configured',
+          currentValue: process.env.NEXT_PUBLIC_SITE_URL || 'NOT SET',
+          hint: 'Add NEXT_PUBLIC_SITE_URL=https://apex-portfolio-nine.vercel.app to Vercel environment variables'
+        }
+      }, { status: 500 });
     }
 
     // Handle other errors
