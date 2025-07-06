@@ -13,7 +13,7 @@ export async function GET() {
       const supabase = createClient(supabaseUrl, serviceKey);
       
       // Try a simple query
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from('prompts')
         .select('count')
         .limit(1);
