@@ -163,7 +163,6 @@ export default async function PortfolioPage({ params }: PortfolioPageProps) {
   const headline = job?.headline || '';
   const styleAdjectives = job?.style_adjectives || [];
   const sections = strategistData?.sections || [];
-  const seoKeywords = strategistData?.seo_keywords || [];
   const sectionCopy = copywriterData?.section_copy || [];
 
   // Apply design tokens if available
