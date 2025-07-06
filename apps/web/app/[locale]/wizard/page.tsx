@@ -1,10 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { useParams } from 'next/navigation';
 
 export default function WizardPage() {
-  const router = useRouter();
   const params = useParams();
   const locale = params.locale as string || 'en';
   const [formData, setFormData] = useState({
