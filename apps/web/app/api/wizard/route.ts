@@ -158,10 +158,16 @@ export async function POST(request: NextRequest) {
     });
 
     // Call GPT-4o
-    const gptResponse = await callGPT4o(
-      interpolatedPrompt,
-      promptData.system_prompt || ''
-    );
+    let gptResponse;
+    try {
+      gptResponse = await callGPT4o(
+        interpolatedPrompt,
+        promptData.system_prompt || ''
+      );
+    } catch (error) {
+      console.error('GPT-4o call failed:', error);
+      throw new Error(`Failed to generate portfolio: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
 
     // Store the results in Supabase
     const { data: wizardData, error: insertError } = await supabase
@@ -195,6 +201,12 @@ export async function POST(request: NextRequest) {
         supabaseKey,
         openRouterKey
       );
+
+      console.log('Initializing MemoryService with:', {
+        supabaseUrl: supabaseUrl ? 'SET' : 'NOT SET',
+        hasServiceKey: !!supabaseKey,
+        hasOpenRouterKey: !!openRouterKey
+      });
 
       await memoryService.saveUserEmbedding(jobId, {
         name: validatedInput.name,
@@ -269,8 +281,10 @@ export async function GET(request: NextRequest) {
     }
 
     const supabase = createClient(supabaseUrl, supabaseKey);
-    const { searchParams } = new URL(request.url);
-    const jobId = searchParams.get('job_id');
+    
+    // Construct absolute URL for parsing
+    const url = new URL(request.url, `http://${request.headers.get('host') || 'localhost'}`);
+    const jobId = url.searchParams.get('job_id');
 
     if (!jobId) {
       return NextResponse.json({
