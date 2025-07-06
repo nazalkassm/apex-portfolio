@@ -19,6 +19,9 @@ export async function GET() {
       },
       serviceKey: {
         isSet: !!process.env.SUPABASE_SERVICE_ROLE_KEY,
+        firstChars: process.env.SUPABASE_SERVICE_ROLE_KEY?.substring(0, 30),
+        length: process.env.SUPABASE_SERVICE_ROLE_KEY?.length,
+        looksLikeJWT: process.env.SUPABASE_SERVICE_ROLE_KEY?.startsWith('eyJ'),
       }
     },
     siteUrl: {

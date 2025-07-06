@@ -99,7 +99,19 @@ async function getActivePrompt(promptName: string, supabase: any) {
     .single();
 
   if (error) {
-    console.error('Database error fetching prompt:', error);
+    console.error('Database error fetching prompt:', {
+      error: error,
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint
+    });
+    
+    // Check for auth errors specifically
+    if (error.message?.includes('Invalid API key') || error.code === 'PGRST301') {
+      throw new Error('Invalid Supabase Service Role Key. Please check SUPABASE_SERVICE_ROLE_KEY in Vercel environment variables.');
+    }
+    
     throw new Error(`Database error: ${error.message}. Make sure the prompts table exists and has data.`);
   }
   
