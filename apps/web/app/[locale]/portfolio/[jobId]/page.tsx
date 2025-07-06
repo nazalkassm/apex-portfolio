@@ -161,7 +161,6 @@ export default async function PortfolioPage({ params }: PortfolioPageProps) {
   // Extract portfolio data
   const name = job?.name || 'Portfolio';
   const headline = job?.headline || '';
-  const industry = '';
   const styleAdjectives = job?.style_adjectives || [];
   const sections = strategistData?.sections || [];
   const seoKeywords = strategistData?.seo_keywords || [];
