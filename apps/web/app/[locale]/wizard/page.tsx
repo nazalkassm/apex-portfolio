@@ -1,10 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 
 export default function WizardPage() {
   const router = useRouter();
+  const params = useParams();
+  const locale = params.locale as string || 'en';
   const [formData, setFormData] = useState({
     name: '',
     headline: '',
@@ -44,8 +46,14 @@ export default function WizardPage() {
         throw new Error(data.error || 'Failed to generate portfolio');
       }
       
-      // Redirect to a results page or show the generated portfolio
-      router.push(`/wizard/results?job_id=${data.job_id}`);
+      // Show success message then redirect directly to portfolio
+      setError(''); // Clear any errors
+      alert('Portfolio created successfully! Redirecting to your portfolio...');
+      
+      // Redirect directly to the portfolio page
+      setTimeout(() => {
+        window.location.href = `/${locale}/portfolio/${data.job_id}`;
+      }, 1000);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
     } finally {
