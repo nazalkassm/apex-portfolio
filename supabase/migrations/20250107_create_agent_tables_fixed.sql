@@ -1,0 +1,159 @@
+-- Migration: Create Agent Output Tables (Fixed)
+-- Description: Creates tables for strategist, copywriter, and designer outputs
+-- Date: 2025-01-07
+-- Fixed: Handles both UUID and BIGINT id types for wizard_inputs
+
+-- First, let's check if the tables already exist and drop them if needed
+DROP TABLE IF EXISTS designer_outputs CASCADE;
+DROP TABLE IF EXISTS copywriter_outputs CASCADE;
+DROP TABLE IF EXISTS strategist_outputs CASCADE;
+
+-- Create strategist_outputs table
+-- Note: We'll use job_id as the main reference instead of wizard_input_id
+CREATE TABLE IF NOT EXISTS strategist_outputs (
+  id BIGSERIAL PRIMARY KEY,
+  job_id UUID NOT NULL,
+  sections TEXT[] NOT NULL DEFAULT '{}',
+  seo_keywords TEXT[] NOT NULL DEFAULT '{}',
+  model_used TEXT NOT NULL,
+  prompt_tokens INTEGER,
+  completion_tokens INTEGER,
+  total_tokens INTEGER,
+  latency_ms INTEGER,
+  error_message TEXT,
+  retry_count INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(job_id)
+);
+
+-- Create copywriter_outputs table
+CREATE TABLE IF NOT EXISTS copywriter_outputs (
+  id BIGSERIAL PRIMARY KEY,
+  strategist_output_id BIGINT REFERENCES strategist_outputs(id) ON DELETE CASCADE,
+  job_id UUID NOT NULL,
+  section_copy JSONB NOT NULL DEFAULT '{}'::jsonb,
+  og_title TEXT,
+  og_description TEXT,
+  og_image_prompt TEXT,
+  model_used TEXT,
+  prompt_tokens INTEGER,
+  completion_tokens INTEGER,
+  total_tokens INTEGER,
+  latency_ms INTEGER,
+  error_message TEXT,
+  retry_count INTEGER DEFAULT 0,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(job_id)
+);
+
+-- Create designer_outputs table
+CREATE TABLE IF NOT EXISTS designer_outputs (
+  id BIGSERIAL PRIMARY KEY,
+  copywriter_output_id BIGINT REFERENCES copywriter_outputs(id) ON DELETE CASCADE,
+  job_id UUID NOT NULL,
+  color_palette JSONB NOT NULL DEFAULT '{}'::jsonb,
+  typography JSONB NOT NULL DEFAULT '{}'::jsonb,
+  layout_recommendations JSONB NOT NULL DEFAULT '{}'::jsonb,
+  model_used TEXT,
+  prompt_tokens INTEGER,
+  completion_tokens INTEGER,
+  total_tokens INTEGER,
+  latency_ms INTEGER,
+  error_message TEXT,
+  retry_count INTEGER DEFAULT 0,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(job_id)
+);
+
+-- Add foreign key to wizard_inputs using job_id
+-- This will work regardless of wizard_inputs.id type
+ALTER TABLE strategist_outputs 
+  ADD CONSTRAINT fk_strategist_wizard_job 
+  FOREIGN KEY (job_id) 
+  REFERENCES wizard_inputs(job_id) 
+  ON DELETE CASCADE;
+
+-- Create indexes for better query performance
+CREATE INDEX idx_strategist_outputs_job_id ON strategist_outputs(job_id);
+CREATE INDEX idx_strategist_outputs_created_at ON strategist_outputs(created_at DESC);
+
+CREATE INDEX idx_copywriter_outputs_job_id ON copywriter_outputs(job_id);
+CREATE INDEX idx_copywriter_outputs_strategist_output_id ON copywriter_outputs(strategist_output_id);
+CREATE INDEX idx_copywriter_outputs_created_at ON copywriter_outputs(created_at DESC);
+
+CREATE INDEX idx_designer_outputs_job_id ON designer_outputs(job_id);
+CREATE INDEX idx_designer_outputs_copywriter_output_id ON designer_outputs(copywriter_output_id);
+CREATE INDEX idx_designer_outputs_created_at ON designer_outputs(created_at DESC);
+
+-- Enable Row Level Security
+ALTER TABLE strategist_outputs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE copywriter_outputs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE designer_outputs ENABLE ROW LEVEL SECURITY;
+
+-- Create RLS policies for service role access
+CREATE POLICY "Service role can manage strategist_outputs" 
+  ON strategist_outputs
+  FOR ALL 
+  USING (auth.jwt() ->> 'role' = 'service_role');
+
+CREATE POLICY "Service role can manage copywriter_outputs" 
+  ON copywriter_outputs
+  FOR ALL 
+  USING (auth.jwt() ->> 'role' = 'service_role');
+
+CREATE POLICY "Service role can manage designer_outputs" 
+  ON designer_outputs
+  FOR ALL 
+  USING (auth.jwt() ->> 'role' = 'service_role');
+
+-- Create triggers to update updated_at timestamp
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER update_strategist_outputs_updated_at
+  BEFORE UPDATE ON strategist_outputs
+  FOR EACH ROW
+  EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_copywriter_outputs_updated_at
+  BEFORE UPDATE ON copywriter_outputs
+  FOR EACH ROW
+  EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_designer_outputs_updated_at
+  BEFORE UPDATE ON designer_outputs
+  FOR EACH ROW
+  EXECUTE FUNCTION update_updated_at_column();
+
+-- Add comments for documentation
+COMMENT ON TABLE strategist_outputs IS 'Stores output from the strategist agent including site structure and SEO keywords';
+COMMENT ON TABLE copywriter_outputs IS 'Stores content generated by the copywriter agent for each portfolio section';
+COMMENT ON TABLE designer_outputs IS 'Stores design system outputs including color palette and typography choices';
+
+COMMENT ON COLUMN strategist_outputs.job_id IS 'UUID linking to the wizard_inputs.job_id';
+COMMENT ON COLUMN strategist_outputs.sections IS 'Array of section names for the portfolio site structure';
+COMMENT ON COLUMN strategist_outputs.seo_keywords IS 'Array of SEO keywords for optimization';
+
+COMMENT ON COLUMN copywriter_outputs.section_copy IS 'JSON object containing HTML content for each section';
+COMMENT ON COLUMN copywriter_outputs.og_title IS 'Open Graph title for social sharing';
+COMMENT ON COLUMN copywriter_outputs.og_description IS 'Open Graph description for social sharing';
+
+COMMENT ON COLUMN designer_outputs.color_palette IS 'JSON object with hex color codes for the design system';
+COMMENT ON COLUMN designer_outputs.typography IS 'JSON object with font choices and sizes';
+COMMENT ON COLUMN designer_outputs.layout_recommendations IS 'JSON object with layout and style recommendations';
+
+-- Success message
+DO $$
+BEGIN
+  RAISE NOTICE 'Agent tables created successfully!';
+  RAISE NOTICE 'Tables created: strategist_outputs, copywriter_outputs, designer_outputs';
+  RAISE NOTICE 'All tables reference wizard_inputs via job_id (UUID)';
+END $$;

@@ -309,6 +309,13 @@ export class OpenRouterClient {
         }
         
         // Non-retryable error or exhausted retries
+        if (axios.isAxiosError(error) && error.response) {
+          console.error('[OpenRouter] API Error:', {
+            status: error.response.status,
+            data: error.response.data,
+            headers: error.response.headers
+          });
+        }
         throw error;
       }
     }
