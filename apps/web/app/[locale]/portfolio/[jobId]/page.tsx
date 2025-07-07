@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
-import { sanitizePortfolioContent } from '@/lib/sanitizeHtml';
+import { stripDocumentWrappers } from '@/lib/stripDocumentWrappers';
 
 interface PortfolioPageProps {
   params: {
@@ -246,7 +246,7 @@ export default async function PortfolioPage({ params }: PortfolioPageProps) {
                 className="prose prose-lg max-w-none"
                 style={{ fontFamily: typography.body || 'inherit' }}
                 dangerouslySetInnerHTML={{ 
-                  __html: sanitizePortfolioContent(section.content || '')
+                  __html: stripDocumentWrappers(section.content || '')
                 }}
               />
             </section>

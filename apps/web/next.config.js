@@ -12,7 +12,7 @@ const nextConfig = {
     ignoreDuringBuilds: true,
   },
   experimental: {
-    swcMinify: false,  // Disable minification for debugging
+    swcMinify: true,  // Re-enable minification
   },
 }
 
