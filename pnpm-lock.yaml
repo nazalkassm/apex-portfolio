@@ -50,6 +50,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@apex-portfolio/agents':
+        specifier: workspace:^
+        version: link:../../packages/agents
       '@apex-portfolio/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas
