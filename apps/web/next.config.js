@@ -7,6 +7,7 @@ const withNextIntl = createNextIntlPlugin();
 const nextConfig = {
   reactStrictMode: true,
   transpilePackages: ['@apex-portfolio/ui'],
+  productionBrowserSourceMaps: true,   // Enable source maps in production
   eslint: {
     ignoreDuringBuilds: true,
   },
