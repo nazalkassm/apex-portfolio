@@ -27,14 +27,15 @@ export default async function LocaleLayout({
     notFound();
   }
 
-  const gaId = process.env.NEXT_PUBLIC_GA_TRACKING_ID || process.env.GA_MEASUREMENT_ID
+  // Temporarily disable GA to debug DOM exception
+  const gaId = null // process.env.NEXT_PUBLIC_GA_TRACKING_ID || process.env.GA_MEASUREMENT_ID
 
   return (
     <html lang={locale}>
       <body className={inter.className}>
         <NextIntlClientProvider locale={locale} messages={messages}>
           {children}
-          <Analytics />
+          {/* <Analytics /> */}
         </NextIntlClientProvider>
         {gaId && (
           <>
