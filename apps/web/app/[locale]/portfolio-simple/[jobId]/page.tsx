@@ -1,7 +1,6 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
-import { stripDocumentWrappers } from '@/lib/stripDocumentWrappers';
 
 export const revalidate = 3600; // Cache for 1 hour
 
