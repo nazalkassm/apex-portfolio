@@ -13,7 +13,7 @@ export function sanitizePortfolioContent(html: string): string {
   if (isFullDocument) {
     // Extract only the body content if it's a full document
     const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
-    if (bodyMatch) {
+    if (bodyMatch && bodyMatch[1]) {
       html = bodyMatch[1];
     }
   }
