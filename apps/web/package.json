@@ -16,6 +16,7 @@
     "clean": "rm -rf .next .turbo node_modules"
   },
   "dependencies": {
+    "@apex-portfolio/agents": "workspace:^",
     "@apex-portfolio/schemas": "workspace:*",
     "@apex-portfolio/shared": "workspace:*",
     "@apex-portfolio/ui": "workspace:*",

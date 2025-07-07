@@ -7,12 +7,8 @@ const withNextIntl = createNextIntlPlugin();
 const nextConfig = {
   reactStrictMode: true,
   transpilePackages: ['@apex-portfolio/ui'],
-  productionBrowserSourceMaps: true,   // Enable source maps in production
   eslint: {
     ignoreDuringBuilds: true,
-  },
-  experimental: {
-    swcMinify: true,  // Re-enable minification
   },
 }
 
@@ -22,7 +18,6 @@ const sentryWebpackPluginOptions = {
   project: process.env.SENTRY_PROJECT,
   authToken: process.env.SENTRY_AUTH_TOKEN,
   silent: true,
-  hideSourceMaps: true,
   disableLogger: true,
 };
 
@@ -33,7 +28,6 @@ module.exports = withSentryConfig(
     widenClientFileUpload: true,
     transpileClientSDK: true,
     tunnelRoute: "/monitoring",
-    hideSourceMaps: true,
     disableLogger: true,
   }
 );

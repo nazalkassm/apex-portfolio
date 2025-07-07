@@ -8,6 +8,8 @@ export function stripDocumentWrappers(html: string): string {
   // Runtime guard - warn if full document detected
   if (/<html/i.test(html)) {
     console.error('🚨 Full document HTML detected – will crash hydration');
+    console.error('HTML content preview:', html.substring(0, 200) + '...');
+    console.trace('Stack trace for HTML injection');
   }
   
   // Use DOMParser to properly extract body content
