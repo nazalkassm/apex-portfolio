@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
+import { sanitizePortfolioContent } from '@/lib/sanitizeHtml';
 
 interface PortfolioPageProps {
   params: {
@@ -245,20 +246,7 @@ export default async function PortfolioPage({ params }: PortfolioPageProps) {
                 className="prose prose-lg max-w-none"
                 style={{ fontFamily: typography.body || 'inherit' }}
                 dangerouslySetInnerHTML={{ 
-                  __html: (section.content || '')
-                    // Remove any full HTML document tags that might cause DOM exceptions
-                    .replace(/<\/?html[^>]*>/gi, '')
-                    .replace(/<\/?head[^>]*>/gi, '')
-                    .replace(/<\/?body[^>]*>/gi, '')
-                    .replace(/<\/?meta[^>]*>/gi, '')
-                    .replace(/<\/?link[^>]*>/gi, '')
-                    .replace(/<\/?title[^>]*>/gi, '')
-                    // Also remove DOCTYPE declarations
-                    .replace(/<!DOCTYPE[^>]*>/gi, '')
-                    // Remove any script tags to prevent runtime DOM manipulation
-                    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-                    // Remove any style tags that might affect layout
-                    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
+                  __html: sanitizePortfolioContent(section.content || '')
                 }}
               />
             </section>

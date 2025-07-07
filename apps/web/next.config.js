@@ -11,6 +11,9 @@ const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
+  experimental: {
+    swcMinify: false,  // Disable minification for debugging
+  },
 }
 
 // Sentry configuration
