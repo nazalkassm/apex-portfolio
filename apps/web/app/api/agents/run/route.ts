@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
       success: true,
       jobId,
       results,
-      portfolioUrl: `/portfolio/${jobId}`,
+      portfolioUrl: `/en/portfolio/${jobId}`,
       message: 'All agents completed successfully'
     });
   } catch (error) {
@@ -106,7 +106,7 @@ export async function GET(request: NextRequest) {
       copywriter: copywriter.data ? 'completed' : 'pending',
       designer: designer.data ? 'completed' : 'pending',
       allCompleted: !!(strategist.data && copywriter.data && designer.data),
-      portfolioUrl: `/portfolio/${jobId}`,
+      portfolioUrl: `/en/portfolio/${jobId}`,
     };
 
     return NextResponse.json(status);

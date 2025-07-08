@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
         success: true, 
         message: 'Portfolio already generated',
         jobId,
-        portfolioUrl: `/portfolio/${jobId}`
+        portfolioUrl: `/en/portfolio/${jobId}`
       });
     }
 
@@ -178,7 +178,7 @@ export async function POST(request: NextRequest) {
       success: true, 
       message: 'Portfolio generation completed successfully',
       jobId,
-      portfolioUrl: `/portfolio/${jobId}`,
+      portfolioUrl: `/en/portfolio/${jobId}`,
       outputs: {
         strategist: strategistData,
         copywriter: copywriterData,
