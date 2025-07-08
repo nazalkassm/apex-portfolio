@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
           content: `<h2>About Me</h2><p>${wizardData.gpt_response.bio}</p><p>I specialize in ${wizardData.gpt_response.specialties.join(', ')}.</p>`
         },
         skills: {
-          content: `<h2>Core Skills</h2><ul>${wizardData.gpt_response.specialties.map(skill => `<li>${skill}</li>`).join('')}</ul>`
+          content: `<h2>Core Skills</h2><ul>${wizardData.gpt_response.specialties.map((skill: string) => `<li>${skill}</li>`).join('')}</ul>`
         },
         experience: {
           content: '<h2>Professional Experience</h2><p>Over the years, I have worked on numerous projects that showcase my expertise in modern web development and AI integration.</p>'
