@@ -106,7 +106,7 @@ export async function POST(request: NextRequest) {
         content: `<h2>About Me</h2><p>${wizardData.gpt_response.bio}</p>`
       },
       skills: {
-        content: `<h2>Core Expertise</h2><div class="skills-grid">${wizardData.gpt_response.specialties.map(skill => 
+        content: `<h2>Core Expertise</h2><div class="skills-grid">${wizardData.gpt_response.specialties.map((skill: string) => 
           `<div class="skill-item"><h3>${skill}</h3></div>`
         ).join('')}</div>`
       },
