@@ -23,9 +23,11 @@ export default function TemplatesPage() {
     try {
       // In a real app, you'd check the user's purchased templates
       // For now, we'll check localStorage for demo purposes
-      const purchased = localStorage.getItem('purchasedTemplates');
-      if (purchased) {
-        setPurchasedTemplates(JSON.parse(purchased));
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const purchased = localStorage.getItem('purchasedTemplates');
+        if (purchased) {
+          setPurchasedTemplates(JSON.parse(purchased));
+        }
       }
     } catch (error) {
       console.error('Error checking purchased templates:', error);

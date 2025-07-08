@@ -32,7 +32,7 @@ export function ThumbsFeedback({ sectionId, sectionType, metadata = {} }: Thumbs
           rating: isHelpful ? 'helpful' : 'not-helpful',
           metadata,
           timestamp: new Date().toISOString(),
-          userAgent: navigator.userAgent,
+          userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
         }),
       });
 

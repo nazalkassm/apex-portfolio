@@ -12,27 +12,19 @@ export function stripDocumentWrappers(html: string): string {
     console.trace('Stack trace for HTML injection');
   }
   
-  // Use DOMParser to properly extract body content
-  // This handles all edge cases that regex cannot
-  if (typeof window !== 'undefined') {
-    // Client-side
-    const dom = new DOMParser().parseFromString(html, 'text/html');
-    return dom.body?.innerHTML ?? html;
-  } else {
-    // Server-side fallback - use JSDOM or similar if needed
-    // For now, do basic extraction
-    const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
-    if (bodyMatch && bodyMatch[1]) {
-      return bodyMatch[1];
-    }
-    
-    // If no body tags found, strip document tags manually
-    return html
-      .replace(/<!DOCTYPE[^>]*>/gi, '')
-      .replace(/<html[^>]*>/gi, '')
-      .replace(/<\/html>/gi, '')
-      .replace(/<head[^>]*>[\s\S]*?<\/head>/gi, '')
-      .replace(/<body[^>]*>/gi, '')
-      .replace(/<\/body>/gi, '');
+  // Use consistent logic for both server and client to avoid hydration mismatches
+  // First try to extract body content
+  const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  if (bodyMatch && bodyMatch[1]) {
+    return bodyMatch[1];
   }
+  
+  // If no body tags found, strip document tags manually
+  return html
+    .replace(/<!DOCTYPE[^>]*>/gi, '')
+    .replace(/<html[^>]*>/gi, '')
+    .replace(/<\/html>/gi, '')
+    .replace(/<head[^>]*>[\s\S]*?<\/head>/gi, '')
+    .replace(/<body[^>]*>/gi, '')
+    .replace(/<\/body>/gi, '');
 }
