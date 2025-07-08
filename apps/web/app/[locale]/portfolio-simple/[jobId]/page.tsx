@@ -77,7 +77,7 @@ export default async function PortfolioSimplePage({ params }: PortfolioPageProps
     notFound();
   }
 
-  const { name, headline, gpt_response, style_adjectives } = wizardData;
+  const { name, headline, gpt_response } = wizardData;
   const colors = gpt_response?.color_scheme || {
     primary: '#0a74da',
     secondary: '#34495e',
