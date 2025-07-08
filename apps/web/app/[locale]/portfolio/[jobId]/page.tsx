@@ -105,15 +105,19 @@ export async function generateMetadata({ params }: PortfolioPageProps): Promise<
 }
 
 export default async function PortfolioPage({ params }: PortfolioPageProps) {
-  // Initialize Supabase client
+  // Initialize Supabase client - use service role key for server components
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   
-  if (!supabaseUrl || !supabaseAnonKey) {
+  if (!supabaseUrl || !supabaseServiceKey) {
+    console.error('Supabase config missing:', { 
+      url: !!supabaseUrl, 
+      serviceKey: !!supabaseServiceKey 
+    });
     notFound();
   }
   
-  const supabase = createClient(supabaseUrl, supabaseAnonKey);
+  const supabase = createClient(supabaseUrl, supabaseServiceKey);
   
   // Fetch portfolio data from wizard_inputs
   const { data: wizardData, error } = await supabase
