@@ -146,7 +146,7 @@ Generate an optimal site map with sections and the top 10 SEO keywords for maxim
       },
       {
         role: 'strategist',
-        modelHint: 'anthropic/claude-3-opus',
+        modelHint: 'google/gemini-2.5-pro',
         maxRetries: 3
       }
     );

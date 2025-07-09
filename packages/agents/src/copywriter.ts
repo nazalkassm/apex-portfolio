@@ -117,7 +117,7 @@ Write approximately 120 words that captures their unique value and personality.`
       max_tokens: 200,
     },
     {
-      modelHint: 'openai/o3-pro', // Using o3-pro as specified
+      modelHint: 'openai/gpt-4o', // Using gpt-4o for availability
       timeout: 30000
     }
   );
@@ -159,7 +159,7 @@ Evaluate for tone drift and style consistency. Provide a risk score and detailed
       response_format: { type: 'json_object' }
     },
     {
-      modelHint: 'openai/o3-pro',
+      modelHint: 'openai/gpt-4o',
       timeout: 30000
     }
   );
@@ -205,7 +205,7 @@ Return as JSON with keys: og_title, og_description, og_image_prompt`;
       response_format: { type: 'json_object' }
     },
     {
-      modelHint: 'openai/o3-pro',
+      modelHint: 'openai/gpt-4o',
       timeout: 30000
     }
   );
@@ -329,7 +329,7 @@ Maintain the ~120 word length and ensure it aligns with the ${wizardData.style_a
           max_tokens: 200,
         },
         {
-          modelHint: 'openai/o3-pro',
+          modelHint: 'openai/gpt-4o',
           timeout: 30000
         }
       );
@@ -365,7 +365,7 @@ Maintain the ~120 word length and ensure it aligns with the ${wizardData.style_a
         risk_score: critique.risk_score,
         final_copy: finalCopy,
         rewrite_required: rewriteRequired,
-        model_used: 'openai/o3-pro',
+        model_used: 'openai/gpt-4o',
         draft_tokens: draftTokens,
         critique_tokens: critiqueTokens,
         rewrite_tokens: rewriteTokens,
