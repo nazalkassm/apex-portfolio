@@ -28,6 +28,42 @@ export interface AgentRunResult {
   designer: any;
 }
 
+// Helper function to clean JSON from markdown code blocks
+function cleanJsonResponse(content: string): string {
+  console.log('[JSON Cleaner] Original content:', content);
+  console.log('[JSON Cleaner] Content length:', content.length);
+  
+  let cleaned = content;
+  
+  // Remove markdown code blocks
+  if (cleaned.includes('```json')) {
+    cleaned = cleaned.replace(/```json\s*/g, '').replace(/```\s*/g, '');
+    console.log('[JSON Cleaner] Removed ```json blocks');
+  }
+  // Also handle generic code blocks
+  if (cleaned.includes('```')) {
+    cleaned = cleaned.replace(/```\s*/g, '');
+    console.log('[JSON Cleaner] Removed ``` blocks');
+  }
+  
+  // Trim whitespace
+  cleaned = cleaned.trim();
+  
+  // Log first 200 chars of cleaned content
+  console.log('[JSON Cleaner] Cleaned content (first 200 chars):', cleaned.substring(0, 200));
+  console.log('[JSON Cleaner] Cleaned content length:', cleaned.length);
+  
+  // Check if it starts and ends with valid JSON markers
+  if (!cleaned.startsWith('{') && !cleaned.startsWith('[')) {
+    console.log('[JSON Cleaner] WARNING: Content does not start with { or [');
+  }
+  if (!cleaned.endsWith('}') && !cleaned.endsWith(']')) {
+    console.log('[JSON Cleaner] WARNING: Content does not end with } or ]');
+  }
+  
+  return cleaned;
+}
+
 export async function runAllAgents(jobId: string): Promise<AgentRunResult> {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -139,8 +175,11 @@ Please provide your response in the following JSON format:
       max_tokens: 1000,
     }, {
       modelHint: 'anthropic/claude-opus-4',
+      role: 'strategist',
     });
-    console.log('[Strategist] Route response received:', response);
+    console.log('[Strategist] Route response status:', response.status);
+    console.log('[Strategist] Route response model:', response.data.model);
+    console.log('[Strategist] Route response content:', response.data.choices[0]?.message?.content);
 
     const latency = Date.now() - startTime;
 
@@ -150,7 +189,15 @@ Please provide your response in the following JSON format:
       throw new Error('No content in response');
     }
     
-    const parsedResponse = JSON.parse(content);
+    const cleanedContent = cleanJsonResponse(content);
+    let parsedResponse;
+    try {
+      parsedResponse = JSON.parse(cleanedContent);
+    } catch (parseError) {
+      console.error('[Strategist] Failed to parse JSON:', cleanedContent);
+      console.error('[Strategist] Parse error:', parseError);
+      throw new Error(`JSON parse error: ${parseError instanceof Error ? parseError.message : String(parseError)}`);
+    }
     const validatedResponse = strategistOutputSchema.parse(parsedResponse);
 
     // Save to database
@@ -252,7 +299,7 @@ Example format:
 }`;
 
     const response = await route({
-      model: 'openai/o3-pro',
+      model: 'openai/gpt-4o',
       messages: [
         {
           role: 'system',
@@ -266,7 +313,8 @@ Example format:
       temperature: 0.8,
       max_tokens: 2000,
     }, {
-      modelHint: 'openai/o3-pro',
+      modelHint: 'openai/gpt-4o',
+      role: 'copywriter',
     });
 
     const latency = Date.now() - startTime;
@@ -277,7 +325,8 @@ Example format:
       throw new Error('No content in response');
     }
     
-    const parsedResponse = JSON.parse(content);
+    const cleanedContent = cleanJsonResponse(content);
+    const parsedResponse = JSON.parse(cleanedContent);
     const validatedResponse = sectionCopySchema.parse(parsedResponse);
 
     // Generate OG metadata
@@ -293,7 +342,7 @@ Example format:
         section_copy: validatedResponse,
         og_title: ogTitle,
         og_description: ogDescription,
-        model_used: response.data.model || 'openai/o3-pro',
+        model_used: response.data.model || 'openai/gpt-4o',
         prompt_tokens: response.data.usage?.prompt_tokens,
         completion_tokens: response.data.usage?.completion_tokens,
         total_tokens: response.data.usage?.total_tokens,
@@ -391,6 +440,7 @@ Ensure colors work well together and create a cohesive, professional look.`;
       max_tokens: 500,
     }, {
       modelHint: 'openai/gpt-4o',
+      role: 'designer',
     });
 
     const latency = Date.now() - startTime;
@@ -401,7 +451,8 @@ Ensure colors work well together and create a cohesive, professional look.`;
       throw new Error('No content in response');
     }
     
-    const parsedResponse = JSON.parse(content);
+    const cleanedContent = cleanJsonResponse(content);
+    const parsedResponse = JSON.parse(cleanedContent);
     const validatedResponse = colorPaletteSchema.parse(parsedResponse);
 
     // Create typography recommendations

@@ -168,7 +168,15 @@ export default async function PortfolioPage({ params }: PortfolioPageProps) {
   const headline = job?.headline || '';
   const styleAdjectives = job?.style_adjectives || [];
   const sections = strategistData?.sections || [];
-  const sectionCopy = copywriterData?.section_copy || [];
+  const sectionCopyData = copywriterData?.section_copy || {};
+  
+  // Convert object format to array format if needed
+  const sectionCopy = Array.isArray(sectionCopyData) 
+    ? sectionCopyData 
+    : Object.entries(sectionCopyData).map(([section, data]: [string, any]) => ({
+        section,
+        content: typeof data === 'string' ? data : data.content
+      }));
 
   // Apply design tokens if available
   const colorPalette = designerData?.color_palette || {};
