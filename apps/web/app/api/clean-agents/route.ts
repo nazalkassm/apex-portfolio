@@ -42,9 +42,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       deleted: {
-        strategist: deletions[0].error ? 0 : deletions[0].data?.length || 0,
-        copywriter: deletions[1].error ? 0 : deletions[1].data?.length || 0,
-        designer: deletions[2].error ? 0 : deletions[2].data?.length || 0,
+        strategist: deletions[0].error ? 0 : 'success',
+        copywriter: deletions[1].error ? 0 : 'success',
+        designer: deletions[2].error ? 0 : 'success',
       }
     });
   } catch (error) {

@@ -1,8 +1,15 @@
 import { NextResponse } from 'next/server';
 import { route } from '@apex-portfolio/shared';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
+    // Don't run during build
+    if (process.env.NODE_ENV === 'production' && !process.env.VERCEL) {
+      return NextResponse.json({ message: 'Test endpoint disabled in production' });
+    }
+    
     // Test Claude Opus 4
     console.log('Testing Claude Opus 4...');
     const claudeResponse = await route({

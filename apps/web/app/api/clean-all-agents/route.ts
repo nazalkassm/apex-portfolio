@@ -39,9 +39,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       deleted: {
-        strategist: deletions[0].data?.length || 'all',
-        copywriter: deletions[1].data?.length || 'all',
-        designer: deletions[2].data?.length || 'all',
+        strategist: deletions[0].error ? 'error' : 'all',
+        copywriter: deletions[1].error ? 'error' : 'all',
+        designer: deletions[2].error ? 'error' : 'all',
       }
     });
   } catch (error) {
