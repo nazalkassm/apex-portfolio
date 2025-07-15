@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { createClient } from '@supabase/supabase-js';
 import { route } from '@apex-portfolio/shared';
 import { checkPaletteContrast, adjustColorForContrast, getContrastRatio as uiGetContrastRatio } from '@apex-portfolio/ui';
-import axios from 'axios';
 
 // Define schemas
 export const colorPaletteSchema = z.object({
@@ -319,8 +318,8 @@ function validateContrast(palette: ColorPalette): ContrastReport {
 
 // Helper function to generate palette preview
 async function generatePalettePreview(
-  palette: ColorPalette,
-  jobId: string
+  _palette: ColorPalette,
+  _jobId: string
 ): Promise<{ url: string; tokens: number }> {
   console.log('[Designer] Generating palette preview image...');
   
