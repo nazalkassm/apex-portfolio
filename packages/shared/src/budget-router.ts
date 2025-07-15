@@ -74,8 +74,8 @@ export class BudgetRouter {
     },
     // Budget tier models
     {
-      name: 'openai/gpt-3.5-turbo',
-      costPerMillionTokens: { input: 0.5, output: 1.5 },
+      name: 'openai/gpt-4o-mini',
+      costPerMillionTokens: { input: 0.15, output: 0.6 },
       averageLatencyMs: 800,
       tier: 'budget'
     },
@@ -86,8 +86,8 @@ export class BudgetRouter {
       tier: 'budget'
     },
     {
-      name: 'runpod/mixtral-8x7b',
-      costPerMillionTokens: { input: 0.3, output: 0.3 },
+      name: 'mistralai/mixtral-8x7b-instruct',
+      costPerMillionTokens: { input: 0.24, output: 0.24 },
       averageLatencyMs: 1000,
       tier: 'budget'
     }
