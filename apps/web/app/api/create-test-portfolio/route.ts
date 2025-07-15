@@ -15,11 +15,11 @@ export async function POST(request: NextRequest) {
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
     
-    // Generate unique job ID
-    const jobId = `test-${Date.now()}`;
+    // Generate unique job ID (UUID)
+    const jobId = crypto.randomUUID();
     
     // 1. Create wizard input
-    const { error: wizardError } = await supabase
+    const { data: wizardData, error: wizardError } = await supabase
       .from('wizard_inputs')
       .insert({
         job_id: jobId,
@@ -27,9 +27,15 @@ export async function POST(request: NextRequest) {
         headline: 'Full Stack Developer & Creative Technologist',
         bio_length: 'medium',
         style_adjectives: ['professional', 'innovative', 'modern'],
-        services: ['Web Development', 'UI/UX Design', 'Consulting'],
-        email: 'john.doe@example.com'
-      });
+        prompt_version: '1.0',
+        gpt_response: {
+          bio: 'Experienced Full Stack Developer with over 10 years creating innovative digital solutions.',
+          specialties: ['Web Development', 'UI/UX Design', 'Technical Consulting'],
+          keywords: ['full stack developer', 'web development', 'UI/UX design']
+        }
+      })
+      .select()
+      .single();
     
     if (wizardError) {
       return NextResponse.json({ 
@@ -39,13 +45,21 @@ export async function POST(request: NextRequest) {
     }
     
     // 2. Create strategist output
-    const { error: strategistError } = await supabase
+    const { data: strategistData, error: strategistError } = await supabase
       .from('strategist_outputs')
       .insert({
         job_id: jobId,
         sections: ['About', 'Services', 'Experience', 'Skills', 'Contact'],
-        seo_keywords: ['full stack developer', 'web development', 'UI/UX design', 'consulting']
-      });
+        seo_keywords: ['full stack developer', 'web development', 'UI/UX design', 'consulting'],
+        model_used: 'google/gemini-2.5-pro',
+        prompt_tokens: 500,
+        completion_tokens: 200,
+        total_tokens: 700,
+        latency_ms: 1500,
+        retry_count: 0
+      })
+      .select()
+      .single();
     
     if (strategistError) {
       return NextResponse.json({ 
@@ -55,10 +69,11 @@ export async function POST(request: NextRequest) {
     }
     
     // 3. Create copywriter output
-    const { error: copywriterError } = await supabase
+    const { data: copywriterData, error: copywriterError } = await supabase
       .from('copywriter_outputs')
       .insert({
         job_id: jobId,
+        strategist_output_id: strategistData.id,
         section_copy: [
           {
             section: 'About',
@@ -83,8 +98,16 @@ export async function POST(request: NextRequest) {
         ],
         og_title: 'John Doe - Full Stack Developer & Creative Technologist',
         og_description: 'Experienced Full Stack Developer specializing in scalable web applications, UI/UX design, and technical consulting.',
-        og_image_prompt: 'Modern tech workspace with code on screens, professional and innovative atmosphere'
-      });
+        og_image_prompt: 'Modern tech workspace with code on screens, professional and innovative atmosphere',
+        model_used: 'openai/gpt-4o',
+        prompt_tokens: 800,
+        completion_tokens: 500,
+        total_tokens: 1300,
+        latency_ms: 2000,
+        retry_count: 0
+      })
+      .select()
+      .single();
     
     if (copywriterError) {
       return NextResponse.json({ 
@@ -93,11 +116,12 @@ export async function POST(request: NextRequest) {
       }, { status: 500 });
     }
     
-    // 4. Create designer output
+    // 4. Create designer output  
     const { error: designerError } = await supabase
       .from('designer_outputs')
       .insert({
         job_id: jobId,
+        copywriter_output_id: copywriterData.id,
         color_palette: {
           primary: '#2563eb',
           secondary: '#64748b',
@@ -112,7 +136,13 @@ export async function POST(request: NextRequest) {
         layout_recommendations: {
           style: 'modern',
           sections: ['hero', 'about', 'services', 'experience', 'skills', 'contact']
-        }
+        },
+        model_used: 'openai/gpt-4o',
+        prompt_tokens: 600,
+        completion_tokens: 300,
+        total_tokens: 900,
+        latency_ms: 1800,
+        retry_count: 0
       });
     
     if (designerError) {
