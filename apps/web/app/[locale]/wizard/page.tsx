@@ -14,11 +14,13 @@ export default function WizardPage() {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [status, setStatus] = useState<'idle' | 'creating' | 'running-agents' | 'redirecting'>('idle');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     setError('');
+    setStatus('creating');
 
     try {
       const response = await fetch('/api/wizard', {
@@ -45,16 +47,37 @@ export default function WizardPage() {
         throw new Error(data.error || 'Failed to generate portfolio');
       }
       
-      // Show success message then redirect directly to portfolio
-      setError(''); // Clear any errors
-      alert('Portfolio created successfully! Redirecting to your portfolio...');
+      // Get the job ID from the response
+      const jobId = data.job_id;
       
-      // Redirect directly to the portfolio page
+      // Update status
+      setStatus('running-agents');
+      
+      // Trigger the agents to run
+      const agentsResponse = await fetch('/api/agents/run', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ jobId }),
+      });
+      
+      if (!agentsResponse.ok) {
+        const agentsError = await agentsResponse.json();
+        console.error('Agents failed:', agentsError);
+        throw new Error('Failed to generate portfolio content. Please try again.');
+      }
+      
+      // Update status to redirecting
+      setStatus('redirecting');
+      
+      // Redirect to the portfolio page after a short delay
       setTimeout(() => {
-        window.location.href = `/${locale}/portfolio/${data.job_id}`;
-      }, 1000);
+        window.location.href = `/${locale}/portfolio/${jobId}`;
+      }, 1500);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
+      setStatus('idle');
     } finally {
       setIsSubmitting(false);
     }
@@ -191,9 +214,20 @@ export default function WizardPage() {
               disabled={isSubmitting}
               className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isSubmitting ? 'Generating Portfolio...' : 'Generate My Portfolio'}
+              {status === 'creating' && '🔄 Creating Portfolio...'}
+              {status === 'running-agents' && '🤖 AI Agents Generating Content...'}
+              {status === 'redirecting' && '✅ Redirecting to Your Portfolio...'}
+              {status === 'idle' && 'Generate My Portfolio'}
             </button>
           </div>
+          
+          {status !== 'idle' && (
+            <div className="mt-4 text-center text-sm text-gray-600">
+              {status === 'creating' && 'Setting up your portfolio...'}
+              {status === 'running-agents' && 'Our AI agents are crafting your personalized content...'}
+              {status === 'redirecting' && 'Almost there! Taking you to your new portfolio...'}
+            </div>
+          )}
         </form>
       </div>
     </div>
