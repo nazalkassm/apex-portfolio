@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     const jobId = crypto.randomUUID();
     
     // 1. Create wizard input
-    const { data: wizardData, error: wizardError } = await supabase
+    const { error: wizardError } = await supabase
       .from('wizard_inputs')
       .insert({
         job_id: jobId,

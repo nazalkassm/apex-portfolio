@@ -42,7 +42,14 @@ export async function GET(request: NextRequest) {
       copywriter_outputs: {
         exists: !copywriterResult.error,
         data: copywriterResult.data,
-        error: copywriterResult.error
+        error: copywriterResult.error,
+        sectionCopyFormat: copywriterResult.data?.section_copy ? {
+          isArray: Array.isArray(copywriterResult.data.section_copy),
+          sampleSection: copywriterResult.data.section_copy[0] || 'No sections found',
+          totalSections: Array.isArray(copywriterResult.data.section_copy) 
+            ? copywriterResult.data.section_copy.length 
+            : Object.keys(copywriterResult.data.section_copy).length
+        } : undefined
       },
       designer_outputs: {
         exists: !designerResult.error,
@@ -55,17 +62,6 @@ export async function GET(request: NextRequest) {
         copywriterToDesigner: copywriterResult.data && designerResult.data ? 'OK' : 'BROKEN'
       }
     };
-    
-    // Check if section_copy is properly formatted
-    if (copywriterResult.data?.section_copy) {
-      debugInfo.copywriter_outputs.sectionCopyFormat = {
-        isArray: Array.isArray(copywriterResult.data.section_copy),
-        sampleSection: copywriterResult.data.section_copy[0] || 'No sections found',
-        totalSections: Array.isArray(copywriterResult.data.section_copy) 
-          ? copywriterResult.data.section_copy.length 
-          : Object.keys(copywriterResult.data.section_copy).length
-      };
-    }
     
     return NextResponse.json(debugInfo, { status: 200 });
     
