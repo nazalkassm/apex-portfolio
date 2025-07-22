@@ -5,10 +5,18 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.text();
     console.log('[Agents API] Raw body:', body);
-    console.log('[Agents API] Body hex:', Buffer.from(body).toString('hex'));
-    const trimmedBody = body.trim();
-    console.log('[Agents API] Trimmed body:', trimmedBody);
-    const { jobId } = JSON.parse(trimmedBody);
+    
+    let jobId;
+    try {
+      const parsedBody = JSON.parse(body);
+      jobId = parsedBody.jobId;
+    } catch (parseError) {
+      console.error('[Agents API] Failed to parse body:', parseError);
+      return NextResponse.json({ 
+        error: 'Invalid JSON in request body',
+        details: parseError instanceof Error ? parseError.message : String(parseError)
+      }, { status: 400 });
+    }
     
     if (!jobId) {
       return NextResponse.json({ error: 'Job ID required' }, { status: 400 });

@@ -149,6 +149,8 @@ Return a JSON object with:
   
   try {
     console.log('[Strategist] Calling route function with OpenRouter...');
+    console.log('[Strategist] OpenRouter API Key exists:', !!process.env.OPENROUTER_API_KEY);
+    console.log('[Strategist] OpenRouter API Key length:', process.env.OPENROUTER_API_KEY?.length);
     
     // Format prompt for structured output
     const structuredPrompt = `${prompt}
@@ -160,7 +162,7 @@ Please provide your response in the following JSON format:
 }`;
 
     const response = await route({
-      model: 'anthropic/claude-opus-4',
+      model: 'openai/gpt-4o',
       messages: [
         {
           role: 'system',
@@ -174,7 +176,7 @@ Please provide your response in the following JSON format:
       temperature: 0.7,
       max_tokens: 1000,
     }, {
-      modelHint: 'anthropic/claude-opus-4',
+      modelHint: 'openai/gpt-4o',
       role: 'strategist',
     });
     console.log('[Strategist] Route response status:', response.status);
@@ -223,6 +225,12 @@ Please provide your response in the following JSON format:
 
     return data;
   } catch (error) {
+    console.error('[Strategist] Error details:', error);
+    if (error instanceof Error) {
+      console.error('[Strategist] Error message:', error.message);
+      console.error('[Strategist] Error stack:', error.stack);
+    }
+    
     // Log error and save to database
     await supabase
       .from('strategist_outputs')
