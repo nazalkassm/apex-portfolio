@@ -54,7 +54,7 @@ export default function WizardPage() {
       setStatus('running-agents');
       
       // Trigger the agents to run
-      let agentsResponse = await fetch('/api/agents/run', {
+      const agentsResponse = await fetch('/api/agents/run', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -65,25 +65,7 @@ export default function WizardPage() {
       if (!agentsResponse.ok) {
         const agentsError = await agentsResponse.json();
         console.error('Agents failed:', agentsError);
-        
-        // If agents fail, try mock agents as fallback
-        console.log('Trying mock agents as fallback...');
-        setStatus('running-agents');
-        
-        agentsResponse = await fetch('/api/mock-agents', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ jobId }),
-        });
-        
-        if (!agentsResponse.ok) {
-          throw new Error('Failed to generate portfolio content. Please try again.');
-        }
-        
-        // Note: Using sample content due to AI service issues
-        console.log('Using sample portfolio content');
+        throw new Error('Failed to generate portfolio content. Please try again.');
       }
       
       // Update status to redirecting

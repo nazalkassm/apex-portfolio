@@ -239,13 +239,27 @@ export class OpenRouterClient {
     // Build the request payload
     const requestPayload: OpenRouterPayload = {
       ...payload,
-      model,
     };
+    
+    // Only add model if we have one (don't override if payload already has a model)
+    if (!requestPayload.model && model) {
+      requestPayload.model = model;
+    }
+
+    console.log('[OpenRouter] Request details:', {
+      mode: this.mode,
+      agentOverride,
+      role,
+      model: requestPayload.model,
+      hasMessages: !!requestPayload.messages,
+      messageCount: requestPayload.messages?.length
+    });
 
     // If auto mode is enabled and no override, let OpenRouter handle routing
     if (this.mode === 'auto' && !agentOverride && role !== 'strategist') {
       // Use OpenRouter's auto-routing by not specifying a model
       delete requestPayload.model;
+      console.log('[OpenRouter] Auto mode: removing model from request');
     }
 
     // Configure axios request
@@ -256,7 +270,7 @@ export class OpenRouterClient {
         'Authorization': `Bearer ${this.apiKey}`,
         'Content-Type': 'application/json',
         'X-Title': 'Apex Portfolio',
-        'HTTP-Referer': process.env.APP_URL || 'http://localhost:3000',
+        'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || process.env.APP_URL || 'http://localhost:3000',
       },
       data: requestPayload,
       timeout,
