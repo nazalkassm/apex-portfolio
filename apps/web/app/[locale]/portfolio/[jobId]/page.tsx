@@ -69,9 +69,7 @@ export async function generateMetadata({ params }: PortfolioPageProps): Promise<
   const ogDescription = ogData?.og_description || headline;
   
   // Extract bio from copywriter output for standard description
-  const aboutSection = copywriterData?.section_copy?.find(
-    (section: any) => section.section === 'About'
-  );
+  const aboutSection = copywriterData?.section_copy?.['About'] || copywriterData?.section_copy?.['About Me'];
   const description = aboutSection?.content?.substring(0, 160) || headline;
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || '';
@@ -168,15 +166,20 @@ export default async function PortfolioPage({ params }: PortfolioPageProps) {
   const headline = job?.headline || '';
   const styleAdjectives = job?.style_adjectives || [];
   const sections = strategistData?.sections || [];
-  const sectionCopyData = copywriterData?.section_copy || {};
+  const sectionCopyData = copywriterData?.section_copy || [];
   
-  // Convert object format to array format if needed
+  // Handle both array and object formats
   const sectionCopy = Array.isArray(sectionCopyData) 
     ? sectionCopyData 
     : Object.entries(sectionCopyData).map(([section, data]: [string, any]) => ({
         section,
         content: typeof data === 'string' ? data : data.content
       }));
+
+  // Debug logging
+  console.log('[Portfolio Page] Sections from strategist:', sections);
+  console.log('[Portfolio Page] Section copy data:', sectionCopyData);
+  console.log('[Portfolio Page] Processed section copy:', sectionCopy);
 
   // Apply design tokens if available
   const colorPalette = designerData?.color_palette || {};
