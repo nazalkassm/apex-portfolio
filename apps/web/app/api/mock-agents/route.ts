@@ -45,13 +45,13 @@ export async function POST(request: NextRequest) {
         wizard_input_id: wizardData.id,
         job_id: jobId,
         sections: [
-          'hero',
-          'about',
-          'skills',
-          'experience',
-          'portfolio',
-          'testimonials',
-          'contact'
+          'Hero',
+          'About',
+          'Skills',
+          'Experience',
+          'Portfolio',
+          'Testimonials',
+          'Contact'
         ],
         seo_keywords: [
           'full stack developer',
@@ -88,35 +88,40 @@ export async function POST(request: NextRequest) {
     if (existingCopywriter) {
       copywriterData = existingCopywriter;
     } else {
-      // Create mock copywriter output
+      // Create mock copywriter output in the correct array format
       const copywriterOutput = {
       strategist_output_id: strategistData.id,
       job_id: jobId,
-      section_copy: {
-        hero: {
-          headline: wizardData.headline,
-          subheadline: wizardData.gpt_response.tagline,
-          content: `<h1>${wizardData.name}</h1><p>${wizardData.gpt_response.bio}</p>`
+      section_copy: [
+        {
+          section: 'Hero',
+          content: `<p>${wizardData.gpt_response.bio}</p><p>I specialize in ${wizardData.gpt_response.specialties.join(', ')}.</p>`
         },
-        about: {
-          content: `<h2>About Me</h2><p>${wizardData.gpt_response.bio}</p><p>I specialize in ${wizardData.gpt_response.specialties.join(', ')}.</p>`
+        {
+          section: 'About',
+          content: `<p>${wizardData.gpt_response.bio}</p><p>With a passion for ${wizardData.style_adjectives.join(', ')} design and development, I create digital experiences that make a difference.</p>`
         },
-        skills: {
-          content: `<h2>Core Skills</h2><ul>${wizardData.gpt_response.specialties.map((skill: string) => `<li>${skill}</li>`).join('')}</ul>`
+        {
+          section: 'Skills',
+          content: `<h3>Core Competencies</h3><ul>${wizardData.gpt_response.specialties.map((skill: string) => `<li>${skill}</li>`).join('')}</ul><h3>Technical Stack</h3><p>React, Next.js, TypeScript, Node.js, Python, AWS, and more.</p>`
         },
-        experience: {
-          content: '<h2>Professional Experience</h2><p>Over the years, I have worked on numerous projects that showcase my expertise in modern web development and AI integration.</p>'
+        {
+          section: 'Experience',
+          content: '<p>Over the years, I have worked on numerous projects that showcase my expertise in modern web development and AI integration.</p><ul><li>Led development of enterprise SaaS platforms</li><li>Architected scalable cloud solutions</li><li>Mentored junior developers</li></ul>'
         },
-        portfolio: {
-          content: '<h2>Featured Projects</h2><p>Check out some of my recent work that demonstrates my skills in action.</p>'
+        {
+          section: 'Portfolio',
+          content: '<p>Check out some of my recent work that demonstrates my skills in action.</p><div class="grid grid-cols-1 md:grid-cols-2 gap-6"><div class="project"><h3>E-commerce Platform</h3><p>Built a full-stack e-commerce solution with React and Node.js</p></div><div class="project"><h3>AI Dashboard</h3><p>Created an analytics dashboard with real-time data visualization</p></div></div>'
         },
-        testimonials: {
-          content: '<h2>What Clients Say</h2><p>"An exceptional developer who delivers quality results on time." - Happy Client</p>'
+        {
+          section: 'Testimonials',
+          content: '<blockquote>"An exceptional developer who delivers quality results on time and exceeds expectations." - Sarah Chen, CEO</blockquote><blockquote>"Their attention to detail and technical expertise made our project a success." - Michael Rodriguez, CTO</blockquote>'
         },
-        contact: {
-          content: '<h2>Get In Touch</h2><p>Let\'s discuss how I can help bring your ideas to life.</p>'
+        {
+          section: 'Contact',
+          content: `<p>Let's discuss how I can help bring your ideas to life. I'm always excited to work on new challenges and innovative projects.</p><p>Email: ${wizardData.name.toLowerCase().replace(' ', '.')}@example.com</p>`
         }
-      }
+      ]
     };
 
       const { data: newCopywriter, error: copywriterError } = await supabase
