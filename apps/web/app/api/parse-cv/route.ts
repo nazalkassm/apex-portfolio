@@ -118,10 +118,11 @@ function extractStructuredData(text: string): any {
   // Extract headline/title (often near the name)
   const titleKeywords = ['software', 'engineer', 'developer', 'designer', 'manager', 'analyst', 'consultant', 'specialist'];
   for (let i = 1; i < Math.min(5, lines.length); i++) {
-    if (lines[i]) {
-      const line = lines[i].toLowerCase();
+    const currentLine = lines[i];
+    if (currentLine) {
+      const line = currentLine.toLowerCase();
       if (titleKeywords.some(keyword => line.includes(keyword))) {
-        data.headline = lines[i].trim();
+        data.headline = currentLine.trim();
         break;
       }
     }
