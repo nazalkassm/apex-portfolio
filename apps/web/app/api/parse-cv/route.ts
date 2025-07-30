@@ -10,61 +10,11 @@ async function extractTextFromFile(file: File): Promise<string> {
     return await file.text();
   }
 
-  // For PDF files, we'll use the AI to extract text
-  // In production, you might want to use a library like pdf-parse
+  // For PDF files, return a placeholder message
+  // In production, you would use a library like pdf-parse or pdf.js
   if (fileType === 'application/pdf' || fileName.endsWith('.pdf')) {
-    // Convert to base64 for AI processing
-    const buffer = await file.arrayBuffer();
-    const base64 = Buffer.from(buffer).toString('base64');
-    
-    // Use OpenRouter to extract text from PDF
-    const openRouterKey = process.env.OPENROUTER_API_KEY;
-    if (!openRouterKey) {
-      throw new Error('OpenRouter API key not configured');
-    }
-
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${openRouterKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
-        'X-Title': 'Apex Portfolio CV Parser'
-      },
-      body: JSON.stringify({
-        model: 'anthropic/claude-3-haiku-20240307',
-        messages: [
-          {
-            role: 'system',
-            content: 'You are a CV/Resume parser. Extract all text content from the provided document and return it as plain text. Preserve the structure and formatting as much as possible.'
-          },
-          {
-            role: 'user',
-            content: [
-              {
-                type: 'text',
-                text: 'Please extract all text from this CV/Resume document:'
-              },
-              {
-                type: 'image_url',
-                image_url: {
-                  url: `data:application/pdf;base64,${base64}`
-                }
-              }
-            ]
-          }
-        ],
-        temperature: 0.1,
-        max_tokens: 4000
-      })
-    });
-
-    if (!response.ok) {
-      throw new Error('Failed to process PDF');
-    }
-
-    const data = await response.json();
-    return data.choices[0].message.content;
+    // For now, return a message that PDFs need manual text extraction
+    return `PDF Resume uploaded: ${fileName}\n\nNote: PDF parsing is currently limited. For best results, please upload a text file (.txt) with your resume content.\n\nAlternatively, you can paste your resume content directly in the form fields.`;
   }
 
   // For DOC/DOCX files, we'll also use AI
@@ -270,10 +220,14 @@ export async function POST(request: NextRequest) {
 
         if (response.ok) {
           const aiData = await response.json();
-          const aiExtracted = JSON.parse(aiData.choices[0].message.content);
-          
-          // Merge AI extraction with basic extraction
-          Object.assign(extractedData, aiExtracted);
+          try {
+            const aiExtracted = JSON.parse(aiData.choices[0].message.content);
+            // Merge AI extraction with basic extraction
+            Object.assign(extractedData, aiExtracted);
+          } catch (parseError) {
+            console.error('Failed to parse AI response:', parseError);
+            // Continue with basic extraction
+          }
         }
       } catch (aiError) {
         console.error('AI extraction error:', aiError);
