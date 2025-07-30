@@ -43,7 +43,7 @@ function getSubdomain(hostname: string): string | null {
   
   // For custom domains (future)
   const parts = hostname.split('.');
-  if (parts.length >= 3) {
+  if (parts.length >= 3 && parts[0]) {
     return parts[0];
   }
   
