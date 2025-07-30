@@ -12,11 +12,47 @@ const intlMiddleware = createMiddleware({
   localePrefix: 'always'
 });
 
-export function middleware(request: NextRequest) {
-  // Check if the pathname is for API routes, static files, or other excluded paths
-  const pathname = request.nextUrl.pathname;
+function getSubdomain(hostname: string): string | null {
+  // For localhost development
+  if (hostname.includes('localhost')) {
+    // Support subdomain.localhost:3000 format
+    const parts = hostname.split('.');
+    if (parts.length > 1 && parts[0] !== 'localhost') {
+      return parts[0];
+    }
+    return null;
+  }
   
-  // Exclude paths that shouldn't be internationalized
+  // For Vercel deployments
+  if (hostname.includes('.vercel.app')) {
+    // Format: apex-portfolio-nine-username.vercel.app
+    const parts = hostname.split('.')[0].split('-');
+    
+    // If we have more parts than the base project name
+    // apex-portfolio-nine-john-doe -> ['apex', 'portfolio', 'nine', 'john', 'doe']
+    if (parts.length > 3) {
+      // Extract everything after 'apex-portfolio-nine-'
+      const baseParts = 3; // 'apex-portfolio-nine' has 3 parts
+      const subdomainParts = parts.slice(baseParts);
+      return subdomainParts.join('-');
+    }
+    return null;
+  }
+  
+  // For custom domains (future)
+  const parts = hostname.split('.');
+  if (parts.length >= 3) {
+    return parts[0];
+  }
+  
+  return null;
+}
+
+export function middleware(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  const hostname = request.headers.get('host') || '';
+  
+  // Check if the pathname is for API routes, static files, or other excluded paths
   const shouldExclude = 
     pathname.startsWith('/api/') ||
     pathname.startsWith('/_next/') ||
@@ -29,7 +65,23 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Apply internationalization middleware
+  // Check for subdomain
+  const subdomain = getSubdomain(hostname);
+  
+  // If there's a subdomain and it's not 'www', treat it as a portfolio
+  if (subdomain && subdomain !== 'www') {
+    // Rewrite to the portfolio subdomain route
+    const url = request.nextUrl.clone();
+    // Keep the locale prefix if present
+    const localeMatch = pathname.match(/^\/([a-z]{2})(\/|$)/);
+    const locale = localeMatch ? localeMatch[1] : 'en';
+    
+    // Rewrite to portfolio subdomain route
+    url.pathname = `/${locale}/portfolio-subdomain/${subdomain}`;
+    return NextResponse.rewrite(url);
+  }
+
+  // Apply internationalization middleware for main domain
   return intlMiddleware(request);
 }
 

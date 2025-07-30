@@ -212,6 +212,16 @@ export async function POST(request: NextRequest) {
     // Generate job ID
     const jobId = crypto.randomUUID();
 
+    // Generate subdomain from name
+    const { data: subdomainResult, error: subdomainError } = await supabase
+      .rpc('generate_subdomain', { input_name: validatedInput.name });
+    
+    if (subdomainError) {
+      console.error('Failed to generate subdomain:', subdomainError);
+    }
+    
+    const subdomain = subdomainResult || validatedInput.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').substring(0, 50);
+
     // Get the active prompt template
     console.log('Fetching portfolio_wizard prompt from database...');
     const promptData = await getActivePrompt('portfolio_wizard', supabase);
@@ -256,7 +266,9 @@ export async function POST(request: NextRequest) {
         prompt_version: String(promptData.version),
         gpt_response: gptResponse,
         cv_text: validatedInput.cv_text || null,
-        cv_data: validatedInput.cv_data || null
+        cv_data: validatedInput.cv_data || null,
+        subdomain: subdomain,
+        is_premium: false
       }])
       .select()
       .single();
@@ -306,6 +318,7 @@ export async function POST(request: NextRequest) {
     // Return success response
     return NextResponse.json({
       job_id: jobId,
+      subdomain: subdomain,
       status: 'success',
       data: {
         ...wizardData,

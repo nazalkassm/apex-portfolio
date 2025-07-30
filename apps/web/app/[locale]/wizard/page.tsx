@@ -17,6 +17,7 @@ export default function WizardPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState<'idle' | 'uploading' | 'parsing' | 'creating' | 'running-agents' | 'redirecting'>('idle');
+  const [subdomain, setSubdomain] = useState<string>('');
 
   const handleCvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -90,8 +91,10 @@ export default function WizardPage() {
         throw new Error(data.error || 'Failed to generate portfolio');
       }
       
-      // Get the job ID from the response
+      // Get the job ID and subdomain from the response
       const jobId = data.job_id;
+      const subdomainUrl = data.subdomain;
+      setSubdomain(subdomainUrl);
       
       // Update status
       setStatus('running-agents');
@@ -127,9 +130,26 @@ export default function WizardPage() {
       // Update status to redirecting
       setStatus('redirecting');
       
-      // Redirect to the portfolio page after a short delay
+      // For development, redirect to the old URL pattern
+      // In production with proper wildcard DNS, redirect to subdomain
+      const isDevelopment = window.location.hostname === 'localhost';
+      
       setTimeout(() => {
-        window.location.href = `/${locale}/portfolio/${jobId}`;
+        if (isDevelopment) {
+          // For local development, use the old route
+          window.location.href = `/${locale}/portfolio/${jobId}`;
+        } else {
+          // For production with Vercel, use their subdomain format
+          if (window.location.hostname.includes('vercel.app')) {
+            // Extract the base project name
+            const projectName = window.location.hostname.split('.')[0];
+            window.location.href = `https://${projectName}-${subdomainUrl}.vercel.app`;
+          } else {
+            // For custom domains in the future
+            const baseUrl = window.location.hostname.replace('www.', '');
+            window.location.href = `https://${subdomainUrl}.${baseUrl}`;
+          }
+        }
       }, 1500);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
@@ -332,7 +352,16 @@ export default function WizardPage() {
             <div className="mt-4 text-center text-sm text-gray-600">
               {status === 'parsing' && 'Extracting information from your CV...'}
               {status === 'creating' && 'Setting up your portfolio...'}
-              {status === 'running-agents' && 'Our AI agents are crafting your personalized content...'}
+              {status === 'running-agents' && (
+                <>
+                  <p>Our AI agents are crafting your personalized content...</p>
+                  {subdomain && (
+                    <p className="mt-2 text-green-600 font-medium">
+                      Your portfolio will be available at: apex-portfolio-nine-{subdomain}.vercel.app
+                    </p>
+                  )}
+                </>
+              )}
               {status === 'redirecting' && 'Almost there! Taking you to your new portfolio...'}
             </div>
           )}
