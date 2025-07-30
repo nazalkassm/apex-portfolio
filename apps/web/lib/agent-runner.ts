@@ -101,17 +101,8 @@ export async function runAllAgents(jobId: string): Promise<AgentRunResult> {
 }
 
 async function runStrategist(supabase: any, jobId: string) {
-  // Check if already exists
-  const { data: existing } = await supabase
-    .from('strategist_outputs')
-    .select('*')
-    .eq('job_id', jobId)
-    .single();
-
-  if (existing) {
-    console.log('[Strategist] Using existing output');
-    return existing;
-  }
+  // Always run fresh - no caching
+  console.log('[Strategist] Running fresh generation...');
 
   // Fetch wizard data
   const { data: wizardData, error: wizardError } = await supabase
@@ -248,17 +239,8 @@ Please provide your response in the following JSON format:
 }
 
 async function runCopywriter(supabase: any, jobId: string, strategistData: any) {
-  // Check if already exists
-  const { data: existing } = await supabase
-    .from('copywriter_outputs')
-    .select('*')
-    .eq('job_id', jobId)
-    .single();
-
-  if (existing) {
-    console.log('[Copywriter] Using existing output');
-    return existing;
-  }
+  // Always run fresh - no caching
+  console.log('[Copywriter] Running fresh generation...');
 
   // Fetch wizard data for context
   const { data: wizardData } = await supabase
@@ -382,17 +364,8 @@ Example format:
 }
 
 async function runDesigner(supabase: any, jobId: string, copywriterData: any) {
-  // Check if already exists
-  const { data: existing } = await supabase
-    .from('designer_outputs')
-    .select('*')
-    .eq('job_id', jobId)
-    .single();
-
-  if (existing) {
-    console.log('[Designer] Using existing output');
-    return existing;
-  }
+  // Always run fresh - no caching
+  console.log('[Designer] Running fresh generation...');
 
   // Fetch wizard data for style context
   const { data: wizardData } = await supabase

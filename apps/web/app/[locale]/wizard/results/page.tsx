@@ -60,23 +60,9 @@ export default function WizardResultsPage({ params, searchParams }: PageProps) {
             
             // Redirect to portfolio after a short delay
             redirectTimeout = setTimeout(() => {
-              if (subdomain) {
-                // Get the current Vercel project name
-                const hostname = window.location.hostname;
-                if (hostname.includes('vercel.app')) {
-                  const projectName = hostname.split('.')[0];
-                  window.location.href = `https://${projectName}-${subdomain}.vercel.app`;
-                } else if (hostname === 'localhost') {
-                  // For local development
-                  router.push(`/${locale}/portfolio/${jobId}`);
-                } else {
-                  // For custom domains
-                  window.location.href = `https://${subdomain}.${hostname}`;
-                }
-              } else {
-                // Fallback to regular portfolio page
-                router.push(`/${locale}/portfolio/${jobId}`);
-              }
+              // For now, always use the regular portfolio route
+              // Subdomain routing needs DNS configuration
+              router.push(`/${locale}/portfolio/${jobId}`);
             }, 1500);
           }
         }
@@ -96,17 +82,8 @@ export default function WizardResultsPage({ params, searchParams }: PageProps) {
       clearInterval(interval);
       setError('Generation is taking longer than expected. You can check your portfolio later.');
       setTimeout(() => {
-        if (subdomain) {
-          const hostname = window.location.hostname;
-          if (hostname.includes('vercel.app')) {
-            const projectName = hostname.split('.')[0];
-            window.location.href = `https://${projectName}-${subdomain}.vercel.app`;
-          } else {
-            router.push(`/${locale}/portfolio/${jobId}`);
-          }
-        } else {
-          router.push(`/${locale}/portfolio/${jobId}`);
-        }
+        // For now, always use the regular portfolio route
+        router.push(`/${locale}/portfolio/${jobId}`);
       }, 3000);
     }, 30000);
 
