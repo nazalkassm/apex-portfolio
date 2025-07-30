@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Progress } from '@apex-portfolio/ui';
 
 interface PageProps {
   params: {
@@ -133,7 +132,12 @@ export default function WizardResultsPage({ params, searchParams }: PageProps) {
             )}
           </div>
           
-          <Progress value={progress} className="h-2" />
+          <div className="w-full bg-gray-200 rounded-full h-2">
+            <div 
+              className="bg-blue-600 h-2 rounded-full transition-all duration-500 ease-out"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
           
           <div className="text-xs text-center text-gray-500">
             Our AI agents are working hard to create a unique portfolio just for you.
