@@ -136,7 +136,7 @@ function extractStructuredData(text: string): any {
 
   lines.forEach(line => {
     const sectionMatch = line.match(sectionRegex);
-    if (sectionMatch) {
+    if (sectionMatch && sectionMatch[1]) {
       if (currentSection && currentContent.length > 0) {
         sections[currentSection] = currentContent.join('\n');
       }
