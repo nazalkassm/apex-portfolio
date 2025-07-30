@@ -95,7 +95,7 @@ function extractStructuredData(text: string): any {
 
   // Extract name (usually at the top)
   const lines = text.split('\n').filter(line => line.trim());
-  if (lines.length > 0) {
+  if (lines.length > 0 && lines[0]) {
     // First non-empty line is often the name
     const potentialName = lines[0].trim();
     if (potentialName.length < 50 && !potentialName.includes('@')) {
