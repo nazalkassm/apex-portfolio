@@ -26,7 +26,9 @@ function getSubdomain(hostname: string): string | null {
   // For Vercel deployments
   if (hostname.includes('.vercel.app')) {
     // Format: apex-portfolio-nine-username.vercel.app
-    const parts = hostname.split('.')[0].split('-');
+    const hostnameParts = hostname.split('.');
+    if (!hostnameParts[0]) return null;
+    const parts = hostnameParts[0].split('-');
     
     // If we have more parts than the base project name
     // apex-portfolio-nine-john-doe -> ['apex', 'portfolio', 'nine', 'john', 'doe']
