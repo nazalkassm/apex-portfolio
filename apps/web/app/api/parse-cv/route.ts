@@ -140,7 +140,8 @@ function extractStructuredData(text: string): any {
       if (currentSection && currentContent.length > 0) {
         sections[currentSection] = currentContent.join('\n');
       }
-      currentSection = sectionMatch[1].toLowerCase();
+      const matchedSection = sectionMatch[1];
+      currentSection = matchedSection.toLowerCase();
       currentContent = [];
     } else if (currentSection) {
       currentContent.push(line);
