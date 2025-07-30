@@ -25,6 +25,8 @@ export const StrategistState = Annotation.Root({
     bio_length: string;
     style_adjectives: string[];
     gpt_response?: any;
+    cv_text?: string;
+    cv_data?: any;
   } | null>({
     reducer: (_, update) => update,
   }),
@@ -120,7 +122,7 @@ ${relevantProfiles.map(p => `- ${p.headline}: Style: ${p.style_adjectives.join('
     // Build CV context if available
     let cvContext = '';
     if (cv_data) {
-      const cvInfo = [];
+      const cvInfo: string[] = [];
       if (cv_data.experience?.length > 0) {
         cvInfo.push(`Experience: ${cv_data.experience.length} positions`);
       }

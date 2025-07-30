@@ -27,6 +27,8 @@ export const CopywriterState = Annotation.Root({
     headline: string;
     style_adjectives: string[];
     gpt_response?: any;
+    cv_text?: string;
+    cv_data?: any;
   } | null>({
     reducer: (_, update) => update,
   }),
