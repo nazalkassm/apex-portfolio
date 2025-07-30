@@ -17,7 +17,7 @@ function getSubdomain(hostname: string): string | null {
   if (hostname.includes('localhost')) {
     // Support subdomain.localhost:3000 format
     const parts = hostname.split('.');
-    if (parts.length > 1 && parts[0] !== 'localhost') {
+    if (parts.length > 1 && parts[0] && parts[0] !== 'localhost') {
       return parts[0];
     }
     return null;
