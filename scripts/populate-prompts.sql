@@ -9,7 +9,7 @@ INSERT INTO prompts (
   updated_at
 ) VALUES (
   'portfolio_wizard',
-  'Create a professional portfolio configuration for {name}, who is a {headline}. They want a {bio_length} bio and their style preferences are: {style_adjectives}. Generate a compelling bio, tagline, specialties list, color scheme, tone, and relevant keywords that capture their professional identity.',
+  'Create a professional portfolio configuration for {name}, who is a {headline}. They want a {bio_length} bio and their style preferences are: {style_adjectives}. {cv_context}Generate a compelling bio, tagline, specialties list, color scheme, tone, and relevant keywords that capture their professional identity.',
   'You are a professional portfolio designer. Generate a JSON response with the following structure:
 {
   "bio": "A compelling professional biography",

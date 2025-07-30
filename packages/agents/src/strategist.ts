@@ -115,7 +115,30 @@ ${relevantProfiles.map(p => `- ${p.headline}: Style: ${p.style_adjectives.join('
       console.log('[Strategist] Memory service error (non-fatal):', memoryError);
     }
 
-    const { name, headline, style_adjectives, gpt_response } = state.wizardData;
+    const { name, headline, style_adjectives, gpt_response, cv_text, cv_data } = state.wizardData;
+    
+    // Build CV context if available
+    let cvContext = '';
+    if (cv_data) {
+      const cvInfo = [];
+      if (cv_data.experience?.length > 0) {
+        cvInfo.push(`Experience: ${cv_data.experience.length} positions`);
+      }
+      if (cv_data.skills?.length > 0) {
+        cvInfo.push(`Skills: ${cv_data.skills.slice(0, 10).join(', ')}`);
+      }
+      if (cv_data.education?.length > 0) {
+        cvInfo.push(`Education: ${cv_data.education.map((e: any) => e.degree).join(', ')}`);
+      }
+      if (cv_data.projects?.length > 0) {
+        cvInfo.push(`Projects: ${cv_data.projects.length} projects`);
+      }
+      if (cvInfo.length > 0) {
+        cvContext = `\n\nCV Information:\n${cvInfo.join('\n')}`;
+      }
+    } else if (cv_text) {
+      cvContext = `\n\nCV Summary: ${cv_text.substring(0, 500)}...`;
+    }
     
     // Construct the prompt
     const userPrompt = `Create a portfolio site structure and SEO strategy for:
@@ -125,7 +148,7 @@ Professional Headline: ${headline}
 Style Preferences: ${style_adjectives.join(', ')}
 ${gpt_response?.bio ? `Bio: ${gpt_response.bio}` : ''}
 ${gpt_response?.specialties ? `Specialties: ${gpt_response.specialties.join(', ')}` : ''}
-${gpt_response?.keywords ? `Initial Keywords: ${gpt_response.keywords.join(', ')}` : ''}${similarProfilesContext}
+${gpt_response?.keywords ? `Initial Keywords: ${gpt_response.keywords.join(', ')}` : ''}${cvContext}${similarProfilesContext}
 
 Generate an optimal site map with sections and the top 10 SEO keywords for maximum visibility.`;
 

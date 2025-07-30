@@ -96,14 +96,38 @@ async function generateSectionCopy(
   wizardData: State['wizardData'],
   context: string
 ): Promise<{ copy: string; tokens: number; latency: number }> {
+  // Build CV context for the specific section
+  let cvSectionContext = '';
+  if (wizardData!.cv_data) {
+    const cvData = wizardData!.cv_data;
+    
+    if (section.toLowerCase().includes('experience') && cvData.experience?.length > 0) {
+      cvSectionContext = `\n\nActual Experience:\n${cvData.experience.slice(0, 3).map((exp: any) => 
+        `- ${exp.title} at ${exp.company} (${exp.duration})`
+      ).join('\n')}`;
+    } else if (section.toLowerCase().includes('skill') && cvData.skills?.length > 0) {
+      cvSectionContext = `\n\nActual Skills: ${cvData.skills.join(', ')}`;
+    } else if (section.toLowerCase().includes('education') && cvData.education?.length > 0) {
+      cvSectionContext = `\n\nEducation:\n${cvData.education.map((edu: any) => 
+        `- ${edu.degree} from ${edu.school}`
+      ).join('\n')}`;
+    } else if (section.toLowerCase().includes('project') && cvData.projects?.length > 0) {
+      cvSectionContext = `\n\nProjects:\n${cvData.projects.slice(0, 3).map((proj: any) => 
+        `- ${proj.name}: ${proj.description}`
+      ).join('\n')}`;
+    } else if (section.toLowerCase().includes('about') && cvData.summary) {
+      cvSectionContext = `\n\nProfessional Summary: ${cvData.summary}`;
+    }
+  }
+
   const prompt = `Write compelling copy for the "${section}" section of ${wizardData!.name}'s portfolio website.
 
 Context:
 - Professional headline: ${wizardData!.headline}
 - Style: ${wizardData!.style_adjectives.join(', ')}
-- Additional context: ${context}
+- Additional context: ${context}${cvSectionContext}
 
-Write approximately 120 words that captures their unique value and personality.`;
+Write approximately 120 words that captures their unique value and personality. If actual data from their CV is provided, use it to create accurate and specific content.`;
 
   const startTime = Date.now();
   

@@ -12,9 +12,51 @@ export default function WizardPage() {
     bio_length: 'medium',
     style_adjectives: ['']
   });
+  const [cvFile, setCvFile] = useState<File | null>(null);
+  const [cvText, setCvText] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [status, setStatus] = useState<'idle' | 'creating' | 'running-agents' | 'redirecting'>('idle');
+  const [status, setStatus] = useState<'idle' | 'uploading' | 'parsing' | 'creating' | 'running-agents' | 'redirecting'>('idle');
+
+  const handleCvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setCvFile(file);
+    setStatus('parsing');
+
+    try {
+      // Parse CV file
+      const formData = new FormData();
+      formData.append('cv', file);
+
+      const parseResponse = await fetch('/api/parse-cv', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!parseResponse.ok) {
+        throw new Error('Failed to parse CV');
+      }
+
+      const { text, extractedData } = await parseResponse.json();
+      setCvText(text);
+
+      // Auto-fill form fields if data was extracted
+      if (extractedData) {
+        setFormData(prev => ({
+          ...prev,
+          name: extractedData.name || prev.name,
+          headline: extractedData.headline || prev.headline,
+        }));
+      }
+
+      setStatus('idle');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to parse CV');
+      setStatus('idle');
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,7 +72,8 @@ export default function WizardPage() {
         },
         body: JSON.stringify({
           ...formData,
-          style_adjectives: formData.style_adjectives.filter(adj => adj.trim() !== '')
+          style_adjectives: formData.style_adjectives.filter(adj => adj.trim() !== ''),
+          cv_text: cvText
         }),
       });
 
@@ -136,6 +179,56 @@ export default function WizardPage() {
 
           <div className="rounded-md shadow-sm -space-y-px">
             <div className="mb-4">
+              <label htmlFor="cv-upload" className="block text-sm font-medium text-gray-700">
+                Upload CV/Resume (Optional)
+              </label>
+              <p className="text-xs text-gray-500 mb-2">
+                Upload your CV to auto-fill your experience, skills, and projects
+              </p>
+              <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md">
+                <div className="space-y-1 text-center">
+                  <svg
+                    className="mx-auto h-12 w-12 text-gray-400"
+                    stroke="currentColor"
+                    fill="none"
+                    viewBox="0 0 48 48"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02"
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <div className="flex text-sm text-gray-600">
+                    <label
+                      htmlFor="cv-upload"
+                      className="relative cursor-pointer bg-white rounded-md font-medium text-indigo-600 hover:text-indigo-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-indigo-500"
+                    >
+                      <span>Upload a file</span>
+                      <input
+                        id="cv-upload"
+                        name="cv-upload"
+                        type="file"
+                        className="sr-only"
+                        accept=".pdf,.doc,.docx,.txt"
+                        onChange={handleCvUpload}
+                      />
+                    </label>
+                    <p className="pl-1">or drag and drop</p>
+                  </div>
+                  <p className="text-xs text-gray-500">PDF, DOC, DOCX, TXT up to 10MB</p>
+                  {cvFile && (
+                    <p className="text-sm text-green-600 mt-2">
+                      ✓ Uploaded: {cvFile.name}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="mb-4">
               <label htmlFor="name" className="block text-sm font-medium text-gray-700">
                 Your Name
               </label>
@@ -227,6 +320,7 @@ export default function WizardPage() {
               disabled={isSubmitting}
               className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
+              {status === 'parsing' && '📄 Parsing CV...'}
               {status === 'creating' && '🔄 Creating Portfolio...'}
               {status === 'running-agents' && '🤖 AI Agents Generating Content...'}
               {status === 'redirecting' && '✅ Redirecting to Your Portfolio...'}
@@ -236,6 +330,7 @@ export default function WizardPage() {
           
           {status !== 'idle' && (
             <div className="mt-4 text-center text-sm text-gray-600">
+              {status === 'parsing' && 'Extracting information from your CV...'}
               {status === 'creating' && 'Setting up your portfolio...'}
               {status === 'running-agents' && 'Our AI agents are crafting your personalized content...'}
               {status === 'redirecting' && 'Almost there! Taking you to your new portfolio...'}

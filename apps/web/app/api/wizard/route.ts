@@ -11,7 +11,9 @@ const wizardInputSchema = z.object({
   name: z.string().min(1).max(100),
   headline: z.string().min(1).max(200),
   bio_length: z.enum(['short', 'medium', 'long']),
-  style_adjectives: z.array(z.string()).min(1).max(10)
+  style_adjectives: z.array(z.string()).min(1).max(10),
+  cv_text: z.string().optional(),
+  cv_data: z.any().optional()
 });
 
 // Type for the GPT response
@@ -216,12 +218,19 @@ export async function POST(request: NextRequest) {
     console.log('Prompt fetched successfully:', { version: promptData.version });
 
     // Interpolate the prompt with user inputs
-    const interpolatedPrompt = interpolatePrompt(promptData.content, {
+    const promptVariables: any = {
       name: validatedInput.name,
       headline: validatedInput.headline,
       bio_length: validatedInput.bio_length,
       style_adjectives: validatedInput.style_adjectives
-    });
+    };
+
+    // Add CV context if available
+    if (validatedInput.cv_text) {
+      promptVariables.cv_context = `\n\nCV/Resume Content:\n${validatedInput.cv_text.substring(0, 2000)}`;
+    }
+
+    const interpolatedPrompt = interpolatePrompt(promptData.content, promptVariables);
 
     // Call GPT-4o
     let gptResponse;
@@ -245,7 +254,9 @@ export async function POST(request: NextRequest) {
         bio_length: validatedInput.bio_length,
         style_adjectives: validatedInput.style_adjectives,
         prompt_version: String(promptData.version),
-        gpt_response: gptResponse
+        gpt_response: gptResponse,
+        cv_text: validatedInput.cv_text || null,
+        cv_data: validatedInput.cv_data || null
       }])
       .select()
       .single();
