@@ -130,27 +130,10 @@ export default function WizardPage() {
       // Update status to redirecting
       setStatus('redirecting');
       
-      // For development, redirect to the old URL pattern
-      // In production with proper wildcard DNS, redirect to subdomain
-      const isDevelopment = window.location.hostname === 'localhost';
-      
+      // Redirect to results page which will handle agent monitoring
       setTimeout(() => {
-        if (isDevelopment) {
-          // For local development, use the old route
-          window.location.href = `/${locale}/portfolio/${jobId}`;
-        } else {
-          // For production with Vercel, use their subdomain format
-          if (window.location.hostname.includes('vercel.app')) {
-            // Extract the base project name
-            const projectName = window.location.hostname.split('.')[0];
-            window.location.href = `https://${projectName}-${subdomainUrl}.vercel.app`;
-          } else {
-            // For custom domains in the future
-            const baseUrl = window.location.hostname.replace('www.', '');
-            window.location.href = `https://${subdomainUrl}.${baseUrl}`;
-          }
-        }
-      }, 1500);
+        window.location.href = `/${locale}/wizard/results?job_id=${jobId}&subdomain=${subdomainUrl}`;
+      }, 500);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
       setStatus('idle');

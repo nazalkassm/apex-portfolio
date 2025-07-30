@@ -315,6 +315,29 @@ export async function POST(request: NextRequest) {
       console.error('Failed to save user embedding:', embeddingError);
     }
 
+    // Trigger agent pipeline
+    console.log(`Triggering agent pipeline for job ${jobId}...`);
+    try {
+      const agentResponse = await fetch(`${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/api/agents/run`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ jobId }),
+      });
+
+      if (!agentResponse.ok) {
+        const errorData = await agentResponse.json();
+        console.error('Agent pipeline failed:', errorData);
+        // Don't fail the wizard, but log the error
+      } else {
+        console.log('Agent pipeline triggered successfully');
+      }
+    } catch (agentError) {
+      console.error('Failed to trigger agent pipeline:', agentError);
+      // Don't fail the wizard, but log the error
+    }
+
     // Return success response
     return NextResponse.json({
       job_id: jobId,
