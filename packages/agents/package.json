@@ -24,7 +24,7 @@
   "dependencies": {
     "@apex-portfolio/shared": "workspace:*",
     "@apex-portfolio/ui": "workspace:*",
-    "@langchain/core": "^0.3.0",
+    "@langchain/core": "^0.3.80",
     "@langchain/langgraph": "^0.2.0",
     "@supabase/supabase-js": "^2.45.0",
     "axios": "^1.10.0",

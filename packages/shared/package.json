@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@apex-portfolio/config": "workspace:*",
-    "@langchain/core": "^0.3.61",
+    "@langchain/core": "^0.3.80",
     "@langchain/langgraph": "^0.3.5",
     "@langchain/openai": "^0.0.34",
     "@types/node": "^20.12.12",
@@ -30,7 +30,7 @@
     "vitest": "^3.2.4"
   },
   "peerDependencies": {
-    "@langchain/core": "^0.3.61",
+    "@langchain/core": "^0.3.80",
     "@langchain/langgraph": "^0.3.5"
   }
 }
