@@ -21,7 +21,7 @@
     "@apex-portfolio/shared": "workspace:*",
     "@apex-portfolio/ui": "workspace:*",
     "@google-analytics/data": "^5.1.0",
-    "@langchain/core": "^0.3.61",
+    "@langchain/core": "^0.3.80",
     "@langchain/langgraph": "^0.3.5",
     "@langchain/langgraph-checkpoint-sqlite": "^0.1.5",
     "@repo/templates": "workspace:*",
