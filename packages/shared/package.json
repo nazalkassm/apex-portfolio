@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
-    "axios": "^1.6.0"
+    "axios": "^1.15.0"
   },
   "devDependencies": {
     "@apex-portfolio/config": "workspace:*",
